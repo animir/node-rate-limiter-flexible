@@ -38,6 +38,30 @@ describe('RateLimiterUpstash with fixed window', function RateLimiterUpstashTest
     expect(await upstashClient.get(rateLimiter.getKey(testKey))).to.equal(1);
   });
 
+  it('throws on decimal points', async () => {
+    const rateLimiter = new RateLimiterUpstash({
+      storeClient: upstashClient,
+      points: 3,
+      duration: 5,
+    });
+    const err = await rateLimiter.consume('decimal', 1.1).then(() => {
+      throw new Error('must not resolve');
+    }, e => e);
+    expect(err.message).to.equal('Consuming decimal number of points is not supported by this package');
+  });
+
+  it('throws on decimal string points', async () => {
+    const rateLimiter = new RateLimiterUpstash({
+      storeClient: upstashClient,
+      points: 3,
+      duration: 5,
+    });
+    const err = await rateLimiter.consume('decimal', '2.0').then(() => {
+      throw new Error('must not resolve');
+    }, e => e);
+    expect(err.message).to.equal('Consuming string different than integer values is not supported by this package');
+  });
+
   it('rejected when consume more than maximum points', async () => {
     const testKey = 'consume2';
     const rateLimiter = new RateLimiterUpstash({
