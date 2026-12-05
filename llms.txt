@@ -1,6 +1,6 @@
 # rate-limiter-flexible
 
-> Atomic and non-atomic counters and rate limiting tools for Node.js, Deno, and browsers. Counts and limits actions by key, protects from DoS and brute force attacks at any scale. Works with Redis, MongoDB, MySQL, PostgreSQL, Memcached, DynamoDB, Prisma, Drizzle, SQLite, Etcd, Valkey, process Memory, Cluster, and PM2. Zero production dependencies. Enhanced fixed window algorithm. ISC license.
+> Atomic and non-atomic counters and rate limiting tools for Node.js, Deno, and browsers. Counts and limits actions by key, protects from DoS and brute force attacks at any scale. Works with Redis, MongoDB, MySQL, PostgreSQL, Memcached, DynamoDB, Prisma, Drizzle, SQLite, Etcd, Valkey, Upstash Redis, process Memory, Cluster, and PM2. Zero production dependencies. Enhanced fixed window algorithm. ISC license.
 
 ## Quick Start
 
@@ -13,7 +13,7 @@
 
 - All limiters share one API: `consume`, `get`, `set`, `block`, `delete`, `penalty`, `reward`
 - `points` (required): max consumable over `duration`
-- `duration` (required): seconds before reset; 0 = never expire. Use whole seconds: Redis, Valkey and Memcache round values between 0 and 1 up to 1s and round fractional values above 1 down. For "1 per 200ms" use `points: 5, duration: 1`, add `execEvenly` if actions must be spaced out
+- `duration` (required): seconds before reset; 0 = never expire. Use whole seconds: Redis, Valkey, Upstash and Memcache round values between 0 and 1 up to 1s and round fractional values above 1 down. For "1 per 200ms" use `points: 5, duration: 1`, add `execEvenly` if actions must be spaced out
 - `keyPrefix`: unique per limiter to avoid key collisions
 - `blockDuration`: block key for N whole seconds once exhausted
 - `blockOnConsumed`: store limiters only; block for `blockDuration` once this many points are consumed instead of right after `points`
@@ -48,6 +48,7 @@
 - [Etcd](https://github.com/animir/node-rate-limiter-flexible/wiki/Etcd): Atomic and non-atomic
 - [IoValkey](https://github.com/animir/node-rate-limiter-flexible/wiki/IoValkey)
 - [Valkey Glide](https://github.com/animir/node-rate-limiter-flexible/wiki/Valkey-Glide)
+- [Upstash Redis](https://github.com/animir/node-rate-limiter-flexible/wiki/Upstash): @upstash/redis HTTP client for serverless and edge runtimes
 - [Cluster](https://github.com/animir/node-rate-limiter-flexible/wiki/Cluster): Node.js cluster via IPC
 - [PM2 Cluster](https://github.com/animir/node-rate-limiter-flexible/wiki/PM2-cluster)
 
