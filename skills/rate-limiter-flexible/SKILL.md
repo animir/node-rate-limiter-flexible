@@ -1,6 +1,6 @@
 ---
 name: rate-limiter-flexible
-description: "Use this skill whenever working with rate limiting, brute-force protection, DoS mitigation, or the `rate-limiter-flexible` npm package in Node.js. Triggers include: mentions of 'rate limit', 'rate-limiter-flexible', 'RateLimiter', 'brute force protection', 'login endpoint protection', 'too many requests', '429', throttling in Node.js, or configuring limiters with Redis/Mongo/MySQL/PostgreSQL/Memory/Memcached/DynamoDB/Drizzle/Prisma/SQLite/Cluster/PM2/Etcd/Valkey. Also trigger when writing Express/Koa/Hapi middleware for request limiting, or protecting APIs and websockets from flooding. Use this skill even for tangential questions about rate limiting architecture, choosing a store backend, or scaling rate limiters in distributed systems."
+description: "Use this skill whenever working with rate limiting, brute-force protection, DoS mitigation, or the `rate-limiter-flexible` npm package in Node.js. Triggers include: mentions of 'rate limit', 'rate-limiter-flexible', 'RateLimiter', 'brute force protection', 'login endpoint protection', 'too many requests', '429', throttling in Node.js, or configuring limiters with Redis/Mongo/MySQL/PostgreSQL/Memory/Memcached/DynamoDB/Drizzle/Prisma/SQLite/Cluster/PM2/Etcd/Valkey/Upstash, including rate limiting in serverless or edge runtimes (Cloudflare Workers, Vercel Edge). Also trigger when writing Express/Koa/Hapi middleware for request limiting, or protecting APIs and websockets from flooding. Use this skill even for tangential questions about rate limiting architecture, choosing a store backend, or scaling rate limiters in distributed systems."
 ---
 
 # rate-limiter-flexible
@@ -28,7 +28,7 @@ See `references/full-reference.md` for the complete guide covering:
 - All options (common + store-specific) with defaults
 - All API methods (`consume`, `get`, `set`, `block`, `delete`, `penalty`, `reward`, `deleteInMemoryBlockedAll`)
 - `RateLimiterMemory` best-effort persistence via `dump()` / `restore()` (snapshot state for graceful restarts)
-- All 15+ limiter types (Redis, Memory, Mongo, MySQL, PostgreSQL, DynamoDB, Memcached, Prisma, Drizzle, SQLite, Etcd, Valkey, Cluster, PM2)
+- All 15+ limiter types (Redis, Memory, Mongo, MySQL, PostgreSQL, DynamoDB, Memcached, Prisma, Drizzle, SQLite, Etcd, Valkey, Upstash, Cluster, PM2)
 - Composite limiters (BurstyRateLimiter, RateLimiterUnion, RateLimiterQueue)
 - Wrappers (Black/White lists, Timeouts, AWS SDK v3)
 - Code examples for every common pattern
@@ -69,7 +69,7 @@ const headers = {
 | Option | Default | Notes |
 |--------|---------|-------|
 | `points` | **Required** | Max consumable over `duration` |
-| `duration` | **Required** | Seconds before reset; `0` = never expire. Use whole seconds: Redis, Valkey and Memcache round values between 0 and 1 up to 1s and round fractional values above 1 down. For "1 per 200ms" use `points: 5, duration: 1`, add `execEvenly` if actions must be spaced out |
+| `duration` | **Required** | Seconds before reset; `0` = never expire. Use whole seconds: Redis, Valkey, Upstash and Memcache round values between 0 and 1 up to 1s and round fractional values above 1 down. For "1 per 200ms" use `points: 5, duration: 1`, add `execEvenly` if actions must be spaced out |
 | `keyPrefix` | `'rlflx'` | Must be unique per limiter |
 | `blockDuration` | `0` | Whole seconds to block after points exhausted |
 
