@@ -13,6 +13,9 @@ const RateLimiterQueue = require('./lib/RateLimiterQueue');
 const BurstyRateLimiter = require('./lib/BurstyRateLimiter');
 const RateLimiterRes = require('./lib/RateLimiterRes');
 const RateLimiterCompatibleAbstract = require('./lib/RateLimiterCompatibleAbstract');
+const RateLimiterAbstract = require('./lib/RateLimiterAbstract');
+const RateLimiterInsuredAbstract = require('./lib/RateLimiterInsuredAbstract');
+const RateLimiterStoreAbstract = require('./lib/RateLimiterStoreAbstract');
 const RateLimiterDynamo = require('./lib/RateLimiterDynamo');
 const RateLimiterPrisma = require('./lib/RateLimiterPrisma');
 const RateLimiterDrizzle = require('./lib/RateLimiterDrizzle');
@@ -44,6 +47,9 @@ module.exports = {
   BurstyRateLimiter,
   RateLimiterRes,
   RateLimiterCompatibleAbstract,
+  RateLimiterAbstract,
+  RateLimiterInsuredAbstract,
+  RateLimiterStoreAbstract,
   RateLimiterDynamo,
   RateLimiterPrisma,
   RateLimiterValkey,
