@@ -484,4 +484,25 @@ describe('RLWrapperTimeouts', () => {
     });
   });
 
+  describe('without timeoutMs', () => {
+    it('waits for the wrapped limiter', async () => {
+      const expectedResult = {
+        consumedPoints: 1,
+        remainingPoints: 3,
+        msBeforeNext: 1000,
+        isFirstInDuration: true,
+      };
+      const limiter = new RateLimiterAbstract({ points: 4, duration: 1 });
+      limiter.consume = sinon.stub().returns(new Promise((resolve) => {
+        setTimeout(() => resolve(expectedResult), 50);
+      }));
+
+      const wrapper = new RLWrapperTimeouts({ limiter });
+
+      const res = await wrapper.consume('testKey');
+
+      expect(res).to.deep.equal(expectedResult);
+    });
+  });
+
 });
