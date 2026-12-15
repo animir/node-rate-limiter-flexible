@@ -389,6 +389,46 @@ describe('RateLimiterPostgres with fixed window', function RateLimiterPostgresTe
     });
   });
 
+  it('names prepared statements per schema and per exact table name', (done) => {
+    const names = [];
+    const client = { query: (q) => { names.push(q.name); return Promise.resolve({ rows: [{ points: 1, expire: null }] }); } };
+    const limiters = [
+      { schemaName: 'tenant_a', tableName: 'limits' },
+      { schemaName: 'tenant_b', tableName: 'limits' },
+      { tableName: 'limits' },
+      { tableName: 'Limits' },
+    ].map(opts => new RateLimiterPostgres({
+      storeClient: client, storeType: 'client', tableCreated: true, clearExpiredByTimeout: false, points: 2, duration: 5, ...opts,
+    }));
+
+    Promise.all(limiters.map(limiter => limiter.consume('test')))
+      .then(() => {
+        expect(new Set(names).size).to.equal(4);
+        done();
+      })
+      .catch(done);
+  });
+
+  it('keeps long prepared statement names distinct and within 63 bytes', (done) => {
+    const names = [];
+    const client = { query: (q) => { names.push(q.name); return Promise.resolve({ rows: [{ points: 1, expire: null }] }); } };
+    const limiter = new RateLimiterPostgres({
+      storeClient: client, storeType: 'client', tableCreated: true, clearExpiredByTimeout: false, points: 2, duration: 5,
+      schemaName: 'a_schema_name_long_enough_to_push_the_statement_name', tableName: 'rate_limits',
+    });
+
+    limiter.consume('test')
+      .then(() => limiter.block('test', 10))
+      .then(() => limiter.get('test'))
+      .then(() => {
+        expect(names.length).to.equal(3);
+        expect(new Set(names).size).to.equal(3);
+        names.forEach(name => expect(Buffer.byteLength(name)).to.be.at.most(63));
+        done();
+      })
+      .catch(done);
+  });
+
   it('set client type to "client" by constructor name for Client', (done) => {
     class Client {
       Client() {}
