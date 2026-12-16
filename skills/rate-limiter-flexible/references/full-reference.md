@@ -166,7 +166,7 @@ const headers = {
 
 | Limiter | Notes |
 |---------|-------|
-| `RateLimiterMemory` | Single-process only. Fastest. Also works in the browser. Max duration/blockDuration ~24 days (2147483 sec) due to `setTimeout` limitation. |
+| `RateLimiterMemory` | Single-process only. Fastest. Also works in the browser. |
 | `RateLimiterCluster` | Node.js cluster (IPC to master). |
 | `RateLimiterClusterMasterPM2` | PM2 cluster mode. |
 

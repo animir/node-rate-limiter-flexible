@@ -1,6 +1,7 @@
 const { AsyncLocalStorage, createHook } = require('async_hooks');
 const { describe, it, beforeEach } = require('mocha');
 const { expect } = require('chai');
+const sinon = require('sinon');
 const MemoryStorage = require('../../../lib/component/MemoryStorage/MemoryStorage');
 
 describe('MemoryStorage', function MemoryStorageTest() {
@@ -26,6 +27,59 @@ describe('MemoryStorage', function MemoryStorageTest() {
       expect(storage.get(testKey)).to.equal(null);
       done();
     }, 2000);
+  });
+
+  it('should keep a record for a duration that does not fit into a single timer', () => {
+    const clock = sinon.useFakeTimers();
+    try {
+      const dayMs = 24 * 60 * 60 * 1000;
+      storage.set(testKey, val, 60 * 24 * 60 * 60);
+
+      clock.tick(1000);
+      expect(storage.get(testKey).consumedPoints).to.equal(val);
+
+      clock.tick(59 * dayMs);
+      expect(storage.get(testKey).consumedPoints).to.equal(val);
+
+      clock.tick(dayMs);
+      expect(storage.get(testKey)).to.equal(null);
+    } finally {
+      clock.restore();
+    }
+  });
+
+  it('should restore a record that expires later than a single timer can wait', () => {
+    const clock = sinon.useFakeTimers();
+    try {
+      const dayMs = 24 * 60 * 60 * 1000;
+      storage._restoreRecord(testKey, val, Date.now() + (30 * dayMs));
+
+      clock.tick(29 * dayMs);
+      expect(storage.get(testKey).consumedPoints).to.equal(val);
+
+      clock.tick(dayMs);
+      expect(storage.get(testKey)).to.equal(null);
+    } finally {
+      clock.restore();
+    }
+  });
+
+  it('should stop the timer of a long record when the record is replaced', () => {
+    const clock = sinon.useFakeTimers();
+    try {
+      const dayMs = 24 * 60 * 60 * 1000;
+      storage.set(testKey, val, 30 * 24 * 60 * 60);
+      clock.tick(25 * dayMs);
+      storage.set(testKey, val + 1, 10 * 24 * 60 * 60);
+
+      clock.tick(9 * dayMs);
+      expect(storage.get(testKey).consumedPoints).to.equal(val + 1);
+
+      clock.tick(dayMs);
+      expect(storage.get(testKey)).to.equal(null);
+    } finally {
+      clock.restore();
+    }
   });
 
   it('should incrby', (done) => {
