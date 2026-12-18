@@ -774,4 +774,21 @@ describe('RateLimiterMongo with fixed window', function RateLimiterMongoTest() {
         done(err);
       });
   });
+
+  it('does not leave a rejected storeClient promise unhandled', async () => {
+    const unhandled = [];
+    const onUnhandled = (err) => unhandled.push(err);
+    const consoleError = sinon.stub(console, 'error');
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const connecting = Promise.reject(new Error('connect failed'));
+      connecting.catch(() => {});
+      new RateLimiterMongo({ storeClient: connecting, points: 2, duration: 5 });
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+    } finally {
+      process.removeListener('unhandledRejection', onUnhandled);
+      consoleError.restore();
+    }
+    expect(unhandled).to.have.lengthOf(0);
+  });
 });
