@@ -814,4 +814,14 @@ describe('RLWrapperBlackAndWhite ', () => {
         .catch((err) => done(err));
     });
   });
+
+  it('reads and sets points of the wrapped limiter', () => {
+    const limiter = new RateLimiterMemory({ points: 2, duration: 1 });
+    const limiterWrapped = new RLWrapperBlackAndWhite({ limiter });
+
+    expect(limiterWrapped.points).to.equal(2);
+    limiterWrapped.points = 5;
+    expect(limiter.points).to.equal(5);
+    expect(limiterWrapped.points).to.equal(5);
+  });
 });
