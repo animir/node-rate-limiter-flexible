@@ -83,6 +83,7 @@ Options can be changed at runtime: `rateLimiter.points = 50`, `rateLimiter.durat
 **DynamoDB:**
 - `dynamoTableOpts` (default `{readCapacityUnits: 25, writeCapacityUnits: 25}`).
 - `ttlSet` (default `false`) — skip TTL check on instantiation (useful for serverless).
+- Constructor callback: errors from table creation or TTL setup are passed to it as `cb(err)` (since 11.6.1), or thrown if there is no callback.
 
 **Drizzle:**
 - `schema` — required pgTable definition.
@@ -498,6 +499,8 @@ Beyond the built-in Express/Koa/Hapi middleware, community packages exist for:
 Also supports migration from [express-brute](https://github.com/animir/node-rate-limiter-flexible/wiki/ExpressBrute-migration) and [limiter](https://github.com/animir/node-rate-limiter-flexible/wiki/RateLimiterQueue#migration-from-limiter).
 
 ## Creating Custom Limiters
+
+`RateLimiterAbstract`, `RateLimiterInsuredAbstract`, `RateLimiterStoreAbstract` and `RateLimiterCompatibleAbstract` are exported from the package root since 11.8.0: `const { RateLimiterStoreAbstract } = require('rate-limiter-flexible')`.
 
 Any new limiter with storage must extend `RateLimiterStoreAbstract` and implement 4 methods:
 - `_getRateLimiterRes` — parse raw store data to `RateLimiterRes`.
