@@ -20,6 +20,7 @@ Atomic and non-atomic counters and rate limiting tools for Node.js, Deno, and br
 - Choosing between store backends (Redis vs Memory vs Mongo vs etc.)
 - Setting up insurance strategy, in-memory block strategy, or BurstyRateLimiter
 - Understanding `RateLimiterRes` object and HTTP response headers
+- Choosing keys from client input (usernames, emails, headers) safely
 
 ## Quick Reference
 
@@ -27,6 +28,7 @@ See `references/full-reference.md` for the complete guide covering:
 
 - All options (common + store-specific) with defaults
 - All API methods (`consume`, `get`, `set`, `block`, `delete`, `penalty`, `reward`, `deleteInMemoryBlockedAll`)
+- Memory usage and untrusted keys: validate, normalize and hash client-supplied keys, check a per-IP limiter first
 - `RateLimiterMemory` best-effort persistence via `dump()` / `restore()` (snapshot state for graceful restarts)
 - All 15+ limiter types (Redis, Memory, Mongo, MySQL, PostgreSQL, DynamoDB, Memcached, Prisma, Drizzle, SQLite, Etcd, Valkey, Upstash, Cluster, PM2)
 - Composite limiters (BurstyRateLimiter, RateLimiterUnion, RateLimiterQueue)
@@ -64,6 +66,20 @@ const headers = {
 };
 ```
 
+### Untrusted Keys
+
+Never pass raw client input (body fields, headers, query params) to `consume()` as a key: an attacker can send many distinct values and grow memory until each `duration` ends. Validate length, normalize and hash it, and check a per-IP limiter first (using `req.ip`, not the raw `X-Forwarded-For`). For long windows on client-influenced keys, use a store-backed limiter.
+
+```js
+const normalizeKey = (v) =>
+  crypto.createHash("sha256").update(v.trim().toLowerCase()).digest("base64url");
+
+await ipLimiter.consume(req.ip);                          // not hashed
+await limiter.consume(normalizeKey(req.body.username));
+```
+
+Drop `.toLowerCase()` for case-sensitive values such as API keys.
+
 ### Key Defaults
 
 | Option | Default | Notes |
@@ -78,4 +94,5 @@ const headers = {
 - [Full Wiki](https://github.com/animir/node-rate-limiter-flexible/wiki)
 - [Options](https://github.com/animir/node-rate-limiter-flexible/wiki/Options)
 - [API Methods](https://github.com/animir/node-rate-limiter-flexible/wiki/API-methods)
+- [Memory usage and untrusted keys](https://github.com/animir/node-rate-limiter-flexible/wiki/Memory#memory-usage-and-untrusted-keys)
 - [Usage Examples](https://github.com/animir/node-rate-limiter-flexible/wiki/Overall-example)

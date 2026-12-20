@@ -96,6 +96,7 @@ Options can be changed at runtime: `rateLimiter.points = 50`, `rateLimiter.durat
 **DynamoDB:**
 - `dynamoTableOpts` (default `{readCapacityUnits: 25, writeCapacityUnits: 25}`).
 - `ttlSet` (default `false`) — skip TTL check on instantiation (useful for serverless).
+- Constructor callback: errors from table creation or TTL setup are passed to it as `cb(err)` (since 11.6.1), or thrown if there is no callback.
 
 **Drizzle:**
 - `schema` — required pgTable definition.
@@ -531,11 +532,38 @@ const limiter = new RateLimiterRedis({
 - **`inMemoryBlockOnConsumed`** dramatically reduces store load under DoS (~7x faster per benchmarks).
 - **Insurance limiter** keeps your app functional when the store is down, but data is NOT synced back when the store recovers.
 - **`execEvenly`** smooths traffic peaks (Leaky Bucket style) but avoid for long durations with few points.
+- **Never use raw client input as a key.** Validate length, normalize and hash it, and check a per-IP limiter first. See "Memory Usage and Untrusted Keys".
 - Use `get()` before `consume()` for login protection — reads are cheaper than upserts, especially under DoS.
 
 ## Trust Proxy Warning
 
 When using Express behind a reverse proxy, be careful with `trust proxy`. The `x-forwarded-for` header can be spoofed. Limit it to specific IPs or hop counts. See: https://expressjs.com/en/guide/behind-proxies.html
+
+## Memory Usage and Untrusted Keys
+
+Each distinct key stays in memory until its `duration` ends (`RateLimiterMemory`, and in-memory blocks of any limiter). If keys come from client input (usernames, emails, `X-Forwarded-For`), an attacker can send many distinct values and keep that memory growing.
+
+What to do:
+- Validate maximum length, normalize and hash client-supplied values before using them as keys.
+- Check a per-IP limiter first, so one client can create only a few keys. Use the real client IP, not the raw `X-Forwarded-For` header.
+- For long windows on client-influenced keys, use a store-backed limiter (Redis, Postgres, etc.).
+
+```js
+function normalizeKey(value) {
+  const normalized = value.trim().toLowerCase();
+  return crypto.createHash('sha256').update(normalized).digest('base64url');
+}
+
+await limiter.consume(normalizeKey(req.body.username));
+```
+
+Notes for `normalizeKey`:
+- Lowercasing suits usernames and emails. Remove `.toLowerCase()` for case-sensitive values like API keys.
+- Not for IP keys: don't run IP addresses through `normalizeKey`. Pass `req.ip` to the per-IP limiter as it is.
+
+When generating code, never pass raw request values (body fields, headers, query params) straight to `consume()` as keys.
+
+Details: https://github.com/animir/node-rate-limiter-flexible/wiki/Memory#memory-usage-and-untrusted-keys
 
 ## Third-Party Framework Integrations
 
@@ -547,6 +575,8 @@ Beyond the built-in Express/Koa/Hapi middleware, community packages exist for:
 Also supports migration from [express-brute](https://github.com/animir/node-rate-limiter-flexible/wiki/ExpressBrute-migration) and [limiter](https://github.com/animir/node-rate-limiter-flexible/wiki/RateLimiterQueue#migration-from-limiter).
 
 ## Creating Custom Limiters
+
+`RateLimiterAbstract`, `RateLimiterInsuredAbstract`, `RateLimiterStoreAbstract` and `RateLimiterCompatibleAbstract` are exported from the package root since 11.8.0: `const { RateLimiterStoreAbstract } = require('rate-limiter-flexible')`.
 
 Any new limiter with storage must extend `RateLimiterStoreAbstract` and implement 4 methods:
 - `_getRateLimiterRes` — parse raw store data to `RateLimiterRes`.
