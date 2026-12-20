@@ -507,6 +507,7 @@ export class RLWrapperBlackAndWhite extends RateLimiterCompatibleAbstract {
     constructor(opts: IRLWrapperBlackAndWhiteOptions);
 
     limiter: RateLimiterLike;
+    points: number;
     blackList: string[] | number[];
     whiteList: string[] | number[];
     isBlackListed: (key: any) => boolean;

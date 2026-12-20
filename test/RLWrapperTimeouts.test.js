@@ -484,6 +484,16 @@ describe('RLWrapperTimeouts', () => {
     });
   });
 
+  it('reads and sets points of the wrapped limiter', () => {
+    const limiter = new RateLimiterAbstract({ points: 4, duration: 1 });
+    const wrapper = new RLWrapperTimeouts({ limiter });
+
+    expect(wrapper.points).to.equal(4);
+    wrapper.points = 5;
+    expect(limiter.points).to.equal(5);
+    expect(wrapper.points).to.equal(5);
+  });
+
   describe('without timeoutMs', () => {
     it('waits for the wrapped limiter', async () => {
       const expectedResult = {
