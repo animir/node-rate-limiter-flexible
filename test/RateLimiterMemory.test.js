@@ -538,4 +538,48 @@ describe('RateLimiterMemory with fixed window', function RateLimiterMemoryTest()
         done(err);
       });
   });
+
+  it('rejects points that are not a non-negative integer in consume, penalty and reward', async () => {
+    const rateLimiterMemory = new RateLimiterMemory({ points: 3, duration: 60 });
+    const invalidPoints = [NaN, Infinity, -Infinity, 1.5, -3, '2', null, {}];
+    const methods = ['consume', 'penalty', 'reward'];
+
+    const calls = [];
+    methods.forEach((method) => {
+      invalidPoints.forEach((points) => {
+        calls.push(
+          rateLimiterMemory[method]('invalidpoints', points).then(
+            () => `${method}(${String(points)}) resolved`,
+            (err) => (err instanceof Error ? null : `${method}(${String(points)}) rejected with a non-Error`)
+          )
+        );
+      });
+    });
+    const failures = (await Promise.all(calls)).filter(Boolean);
+    expect(failures).to.deep.equal([]);
+
+    // Nothing was stored for the key
+    expect(await rateLimiterMemory.get('invalidpoints')).to.equal(null);
+  });
+
+  it('keeps limiting a key after consume was called with NaN', async () => {
+    const rateLimiterMemory = new RateLimiterMemory({ points: 2, duration: 60 });
+    await rateLimiterMemory.consume('nanpoints', NaN).catch(() => {});
+
+    await rateLimiterMemory.consume('nanpoints', 1);
+    await rateLimiterMemory.consume('nanpoints', 1);
+    let rejRes = null;
+    try {
+      await rateLimiterMemory.consume('nanpoints', 1);
+    } catch (e) {
+      rejRes = e;
+    }
+    expect(rejRes.consumedPoints).to.equal(3);
+  });
+
+  it('still accepts zero points', async () => {
+    const rateLimiterMemory = new RateLimiterMemory({ points: 2, duration: 60 });
+    const res = await rateLimiterMemory.consume('zeropoints', 0);
+    expect(res.consumedPoints).to.equal(0);
+  });
 });
