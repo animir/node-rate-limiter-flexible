@@ -405,6 +405,121 @@ describe('RateLimiterQueue with FIFO queue', function RateLimiterQueueTest() {
       });
   });
 
+  it('does not retry consume when a never-expiring limiter is exhausted (removeTokens)', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const rlQueue = new RateLimiterQueue(rlMemory);
+    const warnings = [];
+    const onWarning = (warning) => {
+      warnings.push(warning);
+    };
+    process.on('warning', onWarning);
+
+    const cleanup = () => {
+      process.removeListener('warning', onWarning);
+      const internal = rlQueue._queueLimiters.limiter;
+      if (internal && internal._waitTimeout !== null) {
+        clearTimeout(internal._waitTimeout);
+        internal._waitTimeout = null;
+      }
+    };
+
+    return rlQueue.removeTokens(1)
+      .then(() => {
+        let consumeCalls = 0;
+        const originalConsume = rlMemory.consume.bind(rlMemory);
+        rlMemory.consume = (...args) => {
+          consumeCalls += 1;
+          return originalConsume(...args);
+        };
+
+        let settled = false;
+        rlQueue.removeTokens(1)
+          .then(() => {
+            settled = true;
+          })
+          .catch(() => {
+            settled = true;
+          });
+
+        return new Promise((resolve) => {
+          setTimeout(resolve, 100);
+        }).then(() => {
+          const internal = rlQueue._queueLimiters.limiter;
+          expect(consumeCalls).to.equal(1);
+          expect(internal._waitTimeout).to.equal(null);
+          expect(settled).to.equal(false);
+          expect(warnings.some(warning => warning.name === 'TimeoutNegativeWarning')).to.equal(false);
+        });
+      })
+      .then(cleanup, (err) => {
+        cleanup();
+        throw err;
+      });
+  });
+
+  it('does not retry consume when _processFIFO sees msBeforeNext === -1', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const rlQueue = new RateLimiterQueue(rlMemory);
+    const warnings = [];
+    const onWarning = (warning) => {
+      warnings.push(warning);
+    };
+    process.on('warning', onWarning);
+
+    const cleanup = () => {
+      process.removeListener('warning', onWarning);
+      const internal = rlQueue._queueLimiters.limiter;
+      if (internal && internal._waitTimeout !== null) {
+        clearTimeout(internal._waitTimeout);
+        internal._waitTimeout = null;
+      }
+    };
+
+    return rlQueue.removeTokens(1)
+      .then(() => {
+        let settled = false;
+        rlQueue.removeTokens(1)
+          .then(() => {
+            settled = true;
+          })
+          .catch(() => {
+            settled = true;
+          });
+
+        // Let the blocked removeTokens() enqueue the request and observe msBeforeNext === -1.
+        return new Promise((resolve) => {
+          setImmediate(resolve);
+        }).then(() => {
+          const internal = rlQueue._queueLimiters.limiter;
+          expect(internal._queue.length).to.equal(1);
+          expect(internal._waitTimeout).to.equal(null);
+
+          let consumeCalls = 0;
+          const originalConsume = rlMemory.consume.bind(rlMemory);
+          rlMemory.consume = (...args) => {
+            consumeCalls += 1;
+            return originalConsume(...args);
+          };
+
+          internal._processFIFO();
+
+          return new Promise((resolve) => {
+            setTimeout(resolve, 100);
+          }).then(() => {
+            expect(consumeCalls).to.equal(1);
+            expect(internal._waitTimeout).to.equal(null);
+            expect(internal._queue.length).to.equal(1);
+            expect(settled).to.equal(false);
+            expect(warnings.some(warning => warning.name === 'TimeoutNegativeWarning')).to.equal(false);
+          });
+        });
+      })
+      .then(cleanup, (err) => {
+        cleanup();
+        throw err;
+      });
+  });
+
   it('takes a key with the name of an Object.prototype member', (done) => {
     const limiter = new RateLimiterMemory({ points: 2, duration: 1 });
     const limiterQueue = new RateLimiterQueue(limiter);
