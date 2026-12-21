@@ -494,6 +494,40 @@ describe('RLWrapperTimeouts', () => {
     expect(wrapper.points).to.equal(5);
   });
 
+  it('reads and sets the other options of the wrapped limiter', () => {
+    const limiter = new RateLimiterAbstract({
+      points: 4,
+      duration: 60,
+      blockDuration: 10,
+      execEvenly: true,
+      execEvenlyMinDelayMs: 250,
+      keyPrefix: 'wrapped',
+    });
+    const wrapper = new RLWrapperTimeouts({ limiter });
+
+    expect(wrapper.duration).to.equal(60);
+    expect(wrapper.msDuration).to.equal(60000);
+    expect(wrapper.blockDuration).to.equal(10);
+    expect(wrapper.msBlockDuration).to.equal(10000);
+    expect(wrapper.execEvenly).to.equal(true);
+    expect(wrapper.execEvenlyMinDelayMs).to.equal(250);
+    expect(wrapper.keyPrefix).to.equal('wrapped');
+    expect(wrapper.getKey('key')).to.equal('wrapped:key');
+    expect(wrapper.parseKey('wrapped:key')).to.equal('key');
+
+    wrapper.duration = 30;
+    wrapper.blockDuration = 5;
+    wrapper.execEvenly = false;
+    wrapper.execEvenlyMinDelayMs = 100;
+    wrapper.keyPrefix = 'changed';
+
+    expect(limiter.duration).to.equal(30);
+    expect(limiter.blockDuration).to.equal(5);
+    expect(limiter.execEvenly).to.equal(false);
+    expect(limiter.execEvenlyMinDelayMs).to.equal(100);
+    expect(limiter.keyPrefix).to.equal('changed');
+  });
+
   describe('without timeoutMs', () => {
     it('waits for the wrapped limiter', async () => {
       const expectedResult = {

@@ -508,6 +508,10 @@ export class RLWrapperBlackAndWhite extends RateLimiterCompatibleAbstract {
 
     limiter: RateLimiterLike;
     points: number;
+    duration: number;
+    get msDuration(): number;
+    get msBlockDuration(): number;
+    execEvenlyMinDelayMs: number;
     blackList: string[] | number[];
     whiteList: string[] | number[];
     isBlackListed: (key: any) => boolean;

@@ -824,4 +824,30 @@ describe('RLWrapperBlackAndWhite ', () => {
     expect(limiter.points).to.equal(5);
     expect(limiterWrapped.points).to.equal(5);
   });
+
+  it('reads and sets the other options of the wrapped limiter', () => {
+    const limiter = new RateLimiterMemory({
+      points: 2,
+      duration: 60,
+      blockDuration: 10,
+      execEvenly: true,
+      execEvenlyMinDelayMs: 250,
+      keyPrefix: 'wrapped',
+    });
+    const limiterWrapped = new RLWrapperBlackAndWhite({ limiter });
+
+    expect(limiterWrapped.duration).to.equal(60);
+    expect(limiterWrapped.msDuration).to.equal(60000);
+    expect(limiterWrapped.msBlockDuration).to.equal(10000);
+    expect(limiterWrapped.execEvenlyMinDelayMs).to.equal(250);
+    expect(limiterWrapped.keyPrefix).to.equal('wrapped');
+
+    limiterWrapped.duration = 30;
+    limiterWrapped.execEvenlyMinDelayMs = 100;
+    limiterWrapped.keyPrefix = 'changed';
+
+    expect(limiter.duration).to.equal(30);
+    expect(limiter.execEvenlyMinDelayMs).to.equal(100);
+    expect(limiter.keyPrefix).to.equal('changed');
+  });
 });
