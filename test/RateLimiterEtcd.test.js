@@ -774,4 +774,46 @@ describe('RateLimiterEtcd', function RateLimiterEtcdTest() {
         done(err);
       });
   });
+
+  it('resets points when duration is over', async () => {
+    const rateLimiter = new RateLimiterEtcd({
+      storeClient: etcdClient,
+      points: 2,
+      duration: 1,
+    });
+
+    await rateLimiter.consume(testKey, 2);
+    await new Promise(resolve => setTimeout(resolve, 1100));
+
+    const res = await rateLimiter.consume(testKey).catch(rej => rej);
+    expect(res.consumedPoints).to.equal(1);
+  });
+
+  it('get returns NULL when duration is over', async () => {
+    const rateLimiter = new RateLimiterEtcd({
+      storeClient: etcdClient,
+      points: 2,
+      duration: 1,
+    });
+
+    await rateLimiter.consume(testKey);
+    await new Promise(resolve => setTimeout(resolve, 1100));
+
+    expect(await rateLimiter.get(testKey)).to.equal(null);
+  });
+
+  it('counts duration from the first consume', async () => {
+    const rateLimiter = new RateLimiterEtcd({
+      storeClient: etcdClient,
+      points: 5,
+      duration: 2,
+    });
+
+    await rateLimiter.consume(testKey);
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const res = await rateLimiter.consume(testKey);
+
+    expect(res.consumedPoints).to.equal(2);
+    expect(res.msBeforeNext <= 1000).to.equal(true);
+  });
 });
