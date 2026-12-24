@@ -4,6 +4,8 @@ const sinon = require('sinon');
 const RateLimiterMemory = require('../lib/RateLimiterMemory');
 const BurstyLimiter = require('../lib/BurstyRateLimiter');
 const RateLimiterQueue = require('../lib/RateLimiterQueue');
+const RLWrapperBlackAndWhite = require('../lib/RLWrapperBlackAndWhite');
+const RLWrapperTimeouts = require('../lib/RLWrapperTimeouts');
 const RateLimiterQueueError = require('../lib/component/RateLimiterQueueError');
 
 describe('RateLimiterQueue with FIFO queue', function RateLimiterQueueTest() {
@@ -443,5 +445,33 @@ describe('RateLimiterQueue with FIFO queue', function RateLimiterQueueTest() {
     } finally {
       clock.restore();
     }
+  });
+
+  it('removes tokens through RLWrapperTimeouts', () => {
+    const rlMemory = new RateLimiterMemory({ points: 2, duration: 1 });
+    const rlQueue = new RateLimiterQueue(new RLWrapperTimeouts({ limiter: rlMemory, timeoutMs: 500 }));
+
+    return rlQueue.removeTokens(1)
+      .then((remainingTokens) => {
+        expect(remainingTokens).to.equal(1);
+        return rlQueue.getTokensRemaining('other');
+      })
+      .then((remainingTokens) => {
+        expect(remainingTokens).to.equal(2);
+      });
+  });
+
+  it('knows the points of a limiter wrapped in RLWrapperBlackAndWhite', () => {
+    const rlMemory = new RateLimiterMemory({ points: 2, duration: 1 });
+    const rlQueue = new RateLimiterQueue(new RLWrapperBlackAndWhite({ limiter: rlMemory }));
+
+    return rlQueue.getTokensRemaining('other')
+      .then((remainingTokens) => {
+        expect(remainingTokens).to.equal(2);
+        return rlQueue.removeTokens(3).then(() => null, err => err);
+      })
+      .then((err) => {
+        expect(err).to.be.instanceOf(RateLimiterQueueError);
+      });
   });
 });
