@@ -1,7 +1,7 @@
 {
   "name": "rate-limiter-flexible",
   "displayName": "rate-limiter-flexible",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Guidance for rate limiting, brute-force protection and DoS mitigation in Node.js with the rate-limiter-flexible package.",
   "author": {
     "name": "animir",

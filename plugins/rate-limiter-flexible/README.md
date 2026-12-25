@@ -12,8 +12,8 @@ The skill helps Claude to:
 
 For example, ask: "Limit login attempts by IP and username in my Express app using Redis."
 
-The plugin contains only documentation. It has no hooks, commands or MCP servers.
+The plugin contains only documentation and runs no code.
 
 ## Editing the skill
 
-The skill here is a copy of `skills/rate-limiter-flexible/` in the repository root. Make the same change in both places, and raise `version` in `.claude-plugin/plugin.json` when the skill changes.
+The main version of this skill is `skills/rate-limiter-flexible/` in the repository root. This copy leaves out setup commands, because the plugin directory doesn't accept them. Apply changes to both, keep setup commands out of this copy, and raise the plugin version.
