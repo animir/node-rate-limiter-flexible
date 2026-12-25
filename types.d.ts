@@ -663,6 +663,7 @@ export class RateLimiterValkeyGlide extends RateLimiterStoreAbstract {
     /**
      * Close the rate limiter and release resources
      * Note: The method won't close the Valkey client, as it may be shared with other instances.
+     * Function libraries are left on the Valkey server too, because other limiters and processes use the same ones.
      *
      * @returns Promise that resolves when the rate limiter is closed
      */

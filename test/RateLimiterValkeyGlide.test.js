@@ -7,6 +7,7 @@ const {
 } = require('mocha');
 const { expect } = require('chai');
 const sinon = require('sinon');
+const RateLimiterMemory = require('../lib/RateLimiterMemory');
 const RateLimiterValkeyGlide = require('../lib/RateLimiterValkeyGlide');
 const { GlideClient, GlideClusterClient } = require('@valkey/valkey-glide');
 
@@ -552,6 +553,38 @@ describe('RateLimiterValkeyGlide with fixed window', function RateLimiterValkeyG
     await new Promise(resolve => setTimeout(resolve, 1100));
     const res = await rateLimiter.consume(testKey);
     expect(res.consumedPoints).to.equal(1);
+  });
+
+  it('close() resolves and can be called again', async () => {
+    const rateLimiter = new RateLimiterValkeyGlide({
+      storeClient: glideClient,
+      points: 2,
+      duration: 5,
+      insuranceLimiter: new RateLimiterMemory({ points: 2, duration: 5 }),
+    });
+
+    await rateLimiter.consume('close');
+    await rateLimiter.close();
+    await rateLimiter.close();
+
+    expect(rateLimiter.client).to.equal(null);
+    expect(rateLimiter.insuranceLimiter).to.equal(undefined);
+  });
+
+  it('close() does not break other limiters on the same server', async () => {
+    const testKey = 'closeother';
+    const opts = { storeClient: glideClient, points: 2, duration: 5 };
+    const closedLimiter = new RateLimiterValkeyGlide(opts);
+    const rateLimiter = new RateLimiterValkeyGlide(opts);
+
+    await closedLimiter.consume(testKey);
+    await rateLimiter.consume(testKey);
+    await closedLimiter.close();
+
+    const res = await rateLimiter.get(testKey);
+    expect(res.consumedPoints).to.equal(2);
+    const rej = await rateLimiter.consume(testKey).then(() => null, err => err);
+    expect(rej.consumedPoints).to.equal(3);
   });
 
   it('block() and set() report the duration the key is stored for', async () => {
