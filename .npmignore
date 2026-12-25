@@ -12,6 +12,7 @@ img
 *.yaml
 .nyc_output
 skills/
+/plugins/
 llms.txt
 .claude/
 .agent/

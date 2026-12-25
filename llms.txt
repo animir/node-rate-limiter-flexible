@@ -67,6 +67,7 @@
 - [Express](https://github.com/animir/node-rate-limiter-flexible/wiki/Express-Middleware)
 - [Koa](https://github.com/animir/node-rate-limiter-flexible/wiki/Koa-Middleware)
 - [Hapi](https://github.com/animir/node-rate-limiter-flexible/wiki/Hapi-plugin)
+- [Next.js route handler](https://github.com/animir/node-rate-limiter-flexible/blob/master/CONTEXT.md#nextjs-route-handler): Use a shared store on serverless hosting, e.g. `RateLimiterUpstash`. There is no `req.ip`: take the client IP only from a header your platform or trusted proxy overwrites
 
 ## Strategies
 
