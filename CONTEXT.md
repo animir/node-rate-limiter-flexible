@@ -226,6 +226,47 @@ server.ext('onPreAuth', async (request, h) => {
 });
 ```
 
+### Next.js Route Handler
+
+`RateLimiterMemory` counts per process, so on serverless hosting each instance has its own counter. Use a shared store: `RateLimiterUpstash` over HTTP, or `RateLimiterRedis` when the server can keep a Redis connection open.
+
+```js
+// app/api/example/route.js
+import { Redis } from '@upstash/redis';
+import { RateLimiterUpstash } from 'rate-limiter-flexible';
+
+// Create the limiter once at module level, not inside the handler
+const rateLimiter = new RateLimiterUpstash({
+  storeClient: Redis.fromEnv(), // UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN
+  keyPrefix: 'api_example',
+  points: 10,
+  duration: 60,
+});
+
+// Vercel sets this header. On other hosting, use the header your trusted proxy sets.
+const getClientIp = request => request.headers.get('x-vercel-forwarded-for') || 'unknown';
+
+export async function GET(request) {
+  try {
+    await rateLimiter.consume(getClientIp(request));
+  } catch (rej) {
+    if (rej instanceof Error) {
+      // Store error, not a rate limit. Consider `insuranceLimiter`.
+      return Response.json({ error: 'Try later' }, { status: 503 });
+    }
+    return Response.json({ error: 'Too Many Requests' }, {
+      status: 429,
+      headers: { 'Retry-After': String(Math.ceil(rej.msBeforeNext / 1000)) },
+    });
+  }
+
+  return Response.json({ ok: true });
+}
+```
+
+- **Client IP:** there is no `req.ip`, and `NextRequest.ip` was removed in Next.js 15. Only trust a header that your platform or proxy overwrites; clients can spoof any other. Requests without the header share the `unknown` key, so they are limited together.
+- **`proxy.js` (`middleware.js` before Next.js 16):** don't keep limiter state in memory there, Next.js advises against relying on shared modules or globals. Use a shared store.
+
 ### Login Brute-Force Protection (Minimal)
 
 Two limiters: one for consecutive fails by username, one for fails per IP per day.

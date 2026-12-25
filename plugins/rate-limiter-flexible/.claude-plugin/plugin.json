@@ -1,0 +1,34 @@
+{
+  "name": "rate-limiter-flexible",
+  "displayName": "rate-limiter-flexible",
+  "version": "1.0.0",
+  "description": "Guidance for rate limiting, brute-force protection and DoS mitigation in Node.js with the rate-limiter-flexible package.",
+  "author": {
+    "name": "animir",
+    "url": "https://github.com/animir"
+  },
+  "homepage": "https://github.com/animir/node-rate-limiter-flexible#readme",
+  "repository": "https://github.com/animir/node-rate-limiter-flexible",
+  "license": "ISC",
+  "keywords": [
+    "rate-limit",
+    "rate-limiter",
+    "throttle",
+    "brute-force",
+    "ddos",
+    "security",
+    "nodejs",
+    "express",
+    "nextjs",
+    "nestjs",
+    "redis",
+    "valkey",
+    "postgres",
+    "mysql",
+    "mongodb",
+    "dynamodb",
+    "memcached",
+    "prisma",
+    "drizzle"
+  ]
+}
