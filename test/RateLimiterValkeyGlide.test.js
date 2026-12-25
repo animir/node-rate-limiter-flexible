@@ -598,6 +598,73 @@ describe('RateLimiterValkeyGlide with fixed window', function RateLimiterValkeyG
     const stored = await rateLimiter.get(testKey);
     expect(stored.msBeforeNext).to.be.above(0).and.at.most(1000);
   });
+
+  describe('customFunctionLibName', () => {
+    // Doubles the consumed points, so it is clear which function was called
+    const doubleScript = `local consumed = server.call('incrby', KEYS[1], tonumber(ARGV[1]) * 2)
+      server.call('expire', KEYS[1], ARGV[2])
+      return {consumed, server.call('pttl', KEYS[1])}`;
+
+    // Functions are not deleted by flushall
+    beforeEach(() => glideClient.functionFlush());
+    afterEach(() => glideClient.functionFlush());
+
+    it('limiters with default and custom library names work on the same server', async () => {
+      const opts = { storeClient: glideClient, points: 5, duration: 5 };
+      const limiters = [
+        new RateLimiterValkeyGlide(Object.assign({ keyPrefix: 'a', customFunctionLibName: 'libA' }, opts)),
+        new RateLimiterValkeyGlide(Object.assign({ keyPrefix: 'default' }, opts)),
+        new RateLimiterValkeyGlide(Object.assign({ keyPrefix: 'b', customFunctionLibName: 'libB' }, opts)),
+      ];
+
+      for (let i = 1; i <= 2; i++) {
+        for (const limiter of limiters) {
+          const res = await limiter.consume('libname');
+          expect(res.consumedPoints).to.equal(i);
+        }
+      }
+    });
+
+    it('customFunction with custom library name does not affect the default limiter', async () => {
+      const opts = { storeClient: glideClient, points: 5, duration: 5 };
+      const defaultLimiter = new RateLimiterValkeyGlide(Object.assign({ keyPrefix: 'default' }, opts));
+      const customLimiter = new RateLimiterValkeyGlide(Object.assign({
+        keyPrefix: 'custom', customFunction: doubleScript, customFunctionLibName: 'double',
+      }, opts));
+
+      expect((await defaultLimiter.consume('libfn')).consumedPoints).to.equal(1);
+      expect((await customLimiter.consume('libfn')).consumedPoints).to.equal(2);
+      expect((await defaultLimiter.consume('libfn')).consumedPoints).to.equal(2);
+      expect((await customLimiter.consume('libfn')).consumedPoints).to.equal(4);
+    });
+
+    it('default library keeps its name and function name', async () => {
+      const rateLimiter = new RateLimiterValkeyGlide({ storeClient: glideClient, points: 5, duration: 5 });
+      await rateLimiter.consume('libdefault');
+
+      const [lib] = await glideClient.functionList({ libNamePattern: 'ratelimiterflexible' });
+      expect(lib.functions.map(fn => fn.name)).to.deep.equal(['consume']);
+    });
+
+    it('works together with processes running an older version with the same library name', async () => {
+      // Older versions register `consume` in the library named exactly as customFunctionLibName
+      const loadOldLibrary = () => glideClient.functionLoad(`#!lua name=shared
+        server.register_function('consume', function(KEYS, ARGV) return 'old' end)`, { replace: true });
+      const callOldLibrary = () => glideClient.fcall('consume', ['libold'], ['1', '5']);
+      const rateLimiter = new RateLimiterValkeyGlide({
+        storeClient: glideClient, points: 5, duration: 5, customFunctionLibName: 'shared',
+      });
+
+      await loadOldLibrary();
+      expect((await rateLimiter.consume('libold')).consumedPoints).to.equal(1);
+      expect(await callOldLibrary()).to.equal('old');
+
+      // An older process starts after the new one
+      await loadOldLibrary();
+      expect((await rateLimiter.consume('libold')).consumedPoints).to.equal(2);
+      expect(await callOldLibrary()).to.equal('old');
+    });
+  });
 });
 
 (GlideClusterClient ? describe : describe.skip)(

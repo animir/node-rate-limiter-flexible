@@ -602,11 +602,15 @@ interface IRateLimiterValkeyGlideOptions extends IRateLimiterStoreOptions {
     customFunction?: string;
 
     /**
-     * Custom name for the function library, defaults to 'ratelimiter'.
+     * Custom name for the function library, defaults to 'ratelimiterflexible'.
      * The name is used to identify the library of the Lua function.
      * A custom name should be used only if you want to use different
      * libraries for different rate limiters.
-     * @default 'ratelimiter'
+     * With a custom name, the library `ratelimiterflexible_<name>` with
+     * the function `consume_<name>` is loaded.
+     * Only letters, digits and underscores are allowed. Names must differ by
+     * more than letter case, because Valkey function names are case-insensitive.
+     * @default 'ratelimiterflexible'
      */
     customFunctionLibName?: string;
 }
