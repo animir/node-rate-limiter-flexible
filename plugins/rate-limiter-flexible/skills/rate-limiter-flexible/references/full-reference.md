@@ -26,7 +26,7 @@ const { RateLimiterMemory } = require("rate-limiter-flexible");
 - **Atomic increments** — all operations use atomic increments to prevent race conditions.
 - **Enhanced fixed window** algorithm — starts counting from the moment a request is received, diversifying rate limit reset times across clients. Much faster than rolling window. See [comparative benchmarks](https://github.com/animir/node-rate-limiter-flexible/wiki/Comparative-benchmarks).
 - **Zero production dependencies.**
-- **Deno compatible** — see [example gist](https://gist.github.com/animir/d06ca92931677f330d3f2d4c6c3108e4).
+- **Deno compatible** — works in Deno as well as Node.js.
 - **Browser compatible** — `RateLimiterMemory` works in the browser.
 - **Unified API** — all limiters (Memory, Redis, Mongo, etc.) share the same interface. Pick a store, configure options, consume points by key (IP, user ID, token, route, any string).
 
@@ -73,8 +73,8 @@ Options can be changed at runtime: `rateLimiter.points = 50`, `rateLimiter.durat
 **Redis:**
 - `rejectIfRedisNotReady` (default `false`) — reject immediately when Redis not ready.
 - `customIncrTtlLuaScript` — custom Lua script for increments.
-- `useRedisPackage` (default `false`) — set `true` for `redis` package v4+.
-- `useRedis3AndLowerPackage` (default `false`) — for `redis` package v3 or lower (not fully supported).
+- `useRedisPackage` (default `false`) — set `true` for the `redis` client, version 4 or newer.
+- `useRedis3AndLowerPackage` (default `false`) — for the `redis` client, version 3 or older (not fully supported).
 
 **Upstash:**
 - `customIncrTtlLuaScript` — custom Lua script for increments, same as Redis.
@@ -143,7 +143,7 @@ const headers = {
 
 | Limiter | Store | Notes |
 |---------|-------|-------|
-| `RateLimiterRedis` | Redis >=2.6.12 | Works with `ioredis` by default. Requires `+@read +@write +EVAL +EVALSHA` permissions. `RateLimiterRedisNonAtomic` also available (faster, race conditions possible). |
+| `RateLimiterRedis` | Redis >=2.6.12 | Works with `ioredis` by default. Requires read, write and Lua scripting permissions. `RateLimiterRedisNonAtomic` also available (faster, race conditions possible). |
 | `RateLimiterMongo` | MongoDB | Supports sharding. |
 | `RateLimiterMySQL` | MySQL | Via `mysql2`, `mysql`, Sequelize, or Knex. |
 | `RateLimiterPostgres` | PostgreSQL | Via `pg`, Sequelize, TypeORM, or Knex. Custom schema support. |
@@ -226,7 +226,7 @@ const result = rateLimiter.restore(snapshot, true);
 - **`keyPrefix` handling**: keys are stored in the dump without prefix, and the receiving limiter applies its own `keyPrefix` on restore. A snapshot taken with `keyPrefix: "a"` can be restored into a limiter with `keyPrefix: "b"` and will land under `"b:"`.
 - **TTL behavior**: TTL is recomputed from `expiresAt`, not from the limiter’s `duration`. If the process is down, restored keys keep their original absolute expiration and may expire shortly after restart; entries already expired at restore time are dropped (counted as `expired`).
 - **No reconciliation of configuration changes**: records are restored “as-is”. If you dump from `points: 10` and restore into `points: 5`, a key with `value: 7` will reject on the next `consume()`.
-- **Crash resilience**: `dump()` is a point-in-time synchronous snapshot. Timer-based periodic dumps can help with hard kills, but you may still lose recent state.
+- **Crash resilience**: `dump()` is a point-in-time synchronous snapshot. Timer-based periodic dumps can help with sudden crashes, but you may still lose recent state.
 
 ### Composite / Wrapper Limiters
 
@@ -302,12 +302,11 @@ server.ext('onPreAuth', async (request, h) => {
 
 ```js
 // app/api/example/route.js
-import { Redis } from '@upstash/redis';
 import { RateLimiterUpstash } from 'rate-limiter-flexible';
 
 // Create the limiter once at module level, not inside the handler
 const rateLimiter = new RateLimiterUpstash({
-  storeClient: Redis.fromEnv(), // reads the Upstash connection settings from the environment
+  storeClient: redisClient, // `Redis` client from `@upstash/redis`
   keyPrefix: 'api_example',
   points: 10,
   duration: 60,
@@ -530,7 +529,7 @@ rateLimiter.consume(key)
   });
 ```
 
-## Redis-Specific Setup
+## Redis Client Examples
 
 ```js
 // ioredis (default, recommended)
@@ -543,7 +542,7 @@ const limiter = new RateLimiterRedis({
   duration: 5,
 });
 
-// redis package v4+
+// redis client, version 4 or newer
 const { createClient } = require('redis');
 const redisClient = createClient({ /* ... */ });
 await redisClient.connect();
@@ -556,7 +555,7 @@ const limiter = new RateLimiterRedis({
 });
 ```
 
-`RateLimiterRedis` requires permissions: `+@read +@write +EVAL +EVALSHA`.
+`RateLimiterRedis` requires a Redis user with the `@read` and `@write` categories and permission to run Lua scripts, both by source and by hash.
 `RateLimiterRedisNonAtomic` is a non-atomic alternative — faster but subject to race conditions.
 
 ## Key Design Decisions
@@ -602,7 +601,7 @@ Details: [Memory usage and untrusted keys](https://github.com/animir/node-rate-l
 
 ## Third-Party Framework Integrations
 
-Beyond the built-in Express/Koa/Hapi middleware, community packages exist for:
+Beyond the built-in Express/Koa/Hapi middleware, there are community integrations for:
 - **GraphQL:** `graphql-rate-limit-directive`
 - **NestJS:** `nestjs-rate-limiter`
 - **Fastify-based NestJS:** `nestjs-fastify-rate-limiter`
@@ -611,7 +610,7 @@ Also supports migration from [express-brute](https://github.com/animir/node-rate
 
 ## Creating Custom Limiters
 
-`RateLimiterAbstract`, `RateLimiterInsuredAbstract`, `RateLimiterStoreAbstract` and `RateLimiterCompatibleAbstract` are exported from the package root since 11.8.0: `const { RateLimiterStoreAbstract } = require('rate-limiter-flexible')`.
+`RateLimiterAbstract`, `RateLimiterInsuredAbstract`, `RateLimiterStoreAbstract` and `RateLimiterCompatibleAbstract` are exported from the main module since 11.8.0: `const { RateLimiterStoreAbstract } = require('rate-limiter-flexible')`.
 
 Any new limiter with storage must extend `RateLimiterStoreAbstract` and implement 4 methods:
 - `_getRateLimiterRes` — parse raw store data to `RateLimiterRes`.
