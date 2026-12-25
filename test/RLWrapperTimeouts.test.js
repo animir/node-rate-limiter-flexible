@@ -549,4 +549,37 @@ describe('RLWrapperTimeouts', () => {
     });
   });
 
+  describe('with timeoutMs, if the wrapped limiter throws synchronously', () => {
+    it('returns a rejected promise', async () => {
+      const limiter = new RateLimiterAbstract({ points: 4, duration: 1 });
+      limiter.consume = sinon.stub().throws(new Error('sync error'));
+
+      const wrapper = new RLWrapperTimeouts({ limiter, timeoutMs: 500 });
+
+      const err = await wrapper.consume('testKey').then(() => null, (e) => e);
+      expect(err.message).to.equal('sync error');
+    });
+
+    it('uses the insurance limiter', async () => {
+      const expectedResult = {
+        consumedPoints: 1,
+        remainingPoints: 3,
+        msBeforeNext: 1000,
+        isFirstInDuration: true,
+      };
+      const limiter = new RateLimiterAbstract({ points: 4, duration: 1 });
+      limiter.consume = sinon.stub().throws(new Error('sync error'));
+
+      const insuranceLimiter = new RateLimiterAbstract({ points: 4, duration: 1 });
+      insuranceLimiter.consume = sinon.stub().resolves(expectedResult);
+
+      const wrapper = new RLWrapperTimeouts({ limiter, insuranceLimiter, timeoutMs: 500 });
+
+      const res = await wrapper.consume('testKey');
+
+      expect(res).to.deep.equal(expectedResult);
+      expect(insuranceLimiter.consume.calledOnceWith('testKey', 1, {})).to.be.true;
+    });
+  });
+
 });
