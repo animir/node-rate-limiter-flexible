@@ -1,18 +1,12 @@
 
 # rate-limiter-flexible
 
-Comprehensive reference for the `rate-limiter-flexible` npm package — atomic and non-atomic counters and rate limiting tools for Node.js, Deno, and browsers (Memory limiter).
+Comprehensive reference for the `rate-limiter-flexible` package — atomic and non-atomic counters and rate limiting tools for Node.js, Deno, and browsers (Memory limiter).
 Harden application security against brute-force and DoS attacks.
 
 Sources: [README](https://github.com/animir/node-rate-limiter-flexible) · [Wiki](https://github.com/animir/node-rate-limiter-flexible/wiki)
 
-## Installation & Import
-
-```bash
-npm i --save rate-limiter-flexible
-# or
-yarn add rate-limiter-flexible
-```
+## Import
 
 ```js
 // ESM (recommended)
@@ -313,7 +307,7 @@ import { RateLimiterUpstash } from 'rate-limiter-flexible';
 
 // Create the limiter once at module level, not inside the handler
 const rateLimiter = new RateLimiterUpstash({
-  storeClient: Redis.fromEnv(), // UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN
+  storeClient: Redis.fromEnv(), // reads the Upstash connection settings from the environment
   keyPrefix: 'api_example',
   points: 10,
   duration: 60,
@@ -578,7 +572,7 @@ const limiter = new RateLimiterRedis({
 
 ## Trust Proxy Warning
 
-When using Express behind a reverse proxy, be careful with `trust proxy`. The `x-forwarded-for` header can be spoofed. Limit it to specific IPs or hop counts. See: https://expressjs.com/en/guide/behind-proxies.html
+When using Express behind a reverse proxy, be careful with `trust proxy`. The `x-forwarded-for` header can be spoofed. Limit it to specific IPs or hop counts. See [Express behind proxies](https://expressjs.com/en/guide/behind-proxies.html).
 
 ## Memory Usage and Untrusted Keys
 
@@ -604,14 +598,14 @@ Notes for `normalizeKey`:
 
 When generating code, never pass raw request values (body fields, headers, query params) straight to `consume()` as keys.
 
-Details: https://github.com/animir/node-rate-limiter-flexible/wiki/Memory#memory-usage-and-untrusted-keys
+Details: [Memory usage and untrusted keys](https://github.com/animir/node-rate-limiter-flexible/wiki/Memory#memory-usage-and-untrusted-keys)
 
 ## Third-Party Framework Integrations
 
 Beyond the built-in Express/Koa/Hapi middleware, community packages exist for:
-- **GraphQL:** [graphql-rate-limit-directive](https://www.npmjs.com/package/graphql-rate-limit-directive)
-- **NestJS:** [nestjs-rate-limiter](https://www.npmjs.com/package/nestjs-rate-limiter)
-- **Fastify-based NestJS:** [nestjs-fastify-rate-limiter](https://www.npmjs.com/package/nestjs-fastify-rate-limiter)
+- **GraphQL:** `graphql-rate-limit-directive`
+- **NestJS:** `nestjs-rate-limiter`
+- **Fastify-based NestJS:** `nestjs-fastify-rate-limiter`
 
 Also supports migration from [express-brute](https://github.com/animir/node-rate-limiter-flexible/wiki/ExpressBrute-migration) and [limiter](https://github.com/animir/node-rate-limiter-flexible/wiki/RateLimiterQueue#migration-from-limiter).
 

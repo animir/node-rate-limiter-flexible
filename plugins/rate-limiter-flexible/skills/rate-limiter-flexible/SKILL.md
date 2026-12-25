@@ -1,6 +1,6 @@
 ---
 name: rate-limiter-flexible
-description: "Use this skill whenever working with rate limiting, brute-force protection, DoS mitigation, or the `rate-limiter-flexible` npm package in Node.js. Triggers include: mentions of 'rate limit', 'rate-limiter-flexible', 'RateLimiter', 'brute force protection', 'login endpoint protection', 'too many requests', '429', throttling in Node.js, or configuring limiters with Redis/Mongo/MySQL/PostgreSQL/Memory/Memcached/DynamoDB/Drizzle/Prisma/SQLite/Cluster/PM2/Etcd/Valkey/Upstash, including rate limiting in serverless or edge runtimes (Cloudflare Workers, Vercel Edge). Also trigger when writing Express/Koa/Hapi middleware or Next.js route handlers for request limiting, or protecting APIs and websockets from flooding. Use this skill even for tangential questions about rate limiting architecture, choosing a store backend, or scaling rate limiters in distributed systems."
+description: "Use this skill whenever working with rate limiting, brute-force protection, DoS mitigation, or the `rate-limiter-flexible` package for Node.js. Triggers include: mentions of 'rate limit', 'rate-limiter-flexible', 'RateLimiter', 'brute force protection', 'login endpoint protection', 'too many requests', '429', throttling in Node.js, or configuring limiters with Redis/Mongo/MySQL/PostgreSQL/Memory/Memcached/DynamoDB/Drizzle/Prisma/SQLite/Cluster/PM2/Etcd/Valkey/Upstash, including rate limiting in serverless or edge runtimes (Cloudflare Workers, Vercel Edge). Also trigger when writing Express/Koa/Hapi middleware or Next.js route handlers for request limiting, or protecting APIs and websockets from flooding. Use this skill even for tangential questions about rate limiting architecture, choosing a store backend, or scaling rate limiters in distributed systems."
 ---
 
 # rate-limiter-flexible
@@ -8,7 +8,6 @@ description: "Use this skill whenever working with rate limiting, brute-force pr
 Harden application security against brute-force and DoS attacks.
 Atomic and non-atomic counters and rate limiting tools for Node.js, Deno, and browsers (Memory limiter). Zero production dependencies. Enhanced fixed window algorithm. ISC license.
 
-- **Install:** `npm i rate-limiter-flexible`
 - **ESM:** `import { RateLimiterMemory } from "rate-limiter-flexible"`
 - **CommonJS:** `const { RateLimiterMemory } = require("rate-limiter-flexible")`
 
