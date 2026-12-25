@@ -347,13 +347,13 @@ describe('RateLimiterDynamo with fixed window', function RateLimiterDynamoTest()
         },
         () => {
 
-            rateLimiter.set(testKey, 2, 0)
+            rateLimiter.set(testKey, 1, 0)
             .then(() => {
                 rateLimiter.consume(testKey, 1)
                     .then(() => {
                         rateLimiter.get(testKey)
                             .then((res) => {
-                                expect(res.consumedPoints).to.equal(1);
+                                expect(res.consumedPoints).to.equal(2);
                                 expect(res.msBeforeNext).to.equal(-1);
                                 done();
                             })
@@ -371,6 +371,47 @@ describe('RateLimiterDynamo with fixed window', function RateLimiterDynamoTest()
 
         });
 
+    });
+
+    describe('keys without expiration', () => {
+        const createLimiter = opts => new Promise((resolve, reject) => {
+            const rateLimiter = new RateLimiterDynamo(
+                Object.assign({ storeClient: dynamoClient }, opts),
+                err => (err ? reject(err) : resolve(rateLimiter))
+            );
+        });
+
+        it('rejects when consumed more than points and duration is 0', async () => {
+            const testKey = 'neverexpirelimit';
+            const rateLimiter = await createLimiter({ points: 2, duration: 0 });
+            await rateLimiter.delete(testKey);
+
+            expect((await rateLimiter.consume(testKey)).consumedPoints).to.equal(1);
+            expect((await rateLimiter.consume(testKey)).consumedPoints).to.equal(2);
+            const rej = await rateLimiter.consume(testKey).then(() => null, err => err);
+            expect(rej.consumedPoints).to.equal(3);
+            expect(rej.msBeforeNext).to.equal(-1);
+        });
+
+        it('rejects consume when key is blocked forever', async () => {
+            const testKey = 'blockforever';
+            const rateLimiter = await createLimiter({ points: 2, duration: 5 });
+
+            await rateLimiter.block(testKey, 0);
+            const rej = await rateLimiter.consume(testKey).then(() => null, err => err);
+            expect(rej.consumedPoints).to.equal(4);
+            expect(rej.msBeforeNext).to.equal(-1);
+        });
+
+        it('starts a new window when duration is over', async () => {
+            const testKey = 'expiredwindow';
+            const rateLimiter = await createLimiter({ points: 2, duration: 1 });
+            await rateLimiter.delete(testKey);
+
+            await rateLimiter.consume(testKey, 2);
+            await new Promise(resolve => setTimeout(resolve, 1100));
+            expect((await rateLimiter.consume(testKey)).consumedPoints).to.equal(1);
+        });
     });
 
 });
