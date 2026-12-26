@@ -1,5 +1,6 @@
 const { describe, it } = require('mocha');
 const { expect } = require('chai');
+const sinon = require('sinon');
 const RateLimiterMemory = require('../lib/RateLimiterMemory');
 const BurstyLimiter = require('../lib/BurstyRateLimiter');
 const RateLimiterQueue = require('../lib/RateLimiterQueue');
@@ -421,6 +422,29 @@ describe('RateLimiterQueue with FIFO queue', function RateLimiterQueueTest() {
         done();
       })
       .catch(done);
+  });
+
+  it('waits for a limiter whose duration does not fit into a single timer', async () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const clock = sinon.useFakeTimers();
+    try {
+      const limiter = new RateLimiterMemory({ points: 1, duration: 60 * 24 * 60 * 60 });
+      const consume = sinon.spy(limiter, 'consume');
+      const limiterQueue = new RateLimiterQueue(limiter);
+      await limiterQueue.removeTokens(1);
+
+      let resolved = false;
+      limiterQueue.removeTokens(1).then(() => { resolved = true; });
+      await clock.tickAsync(59 * dayMs);
+      expect(resolved).to.equal(false);
+      // The two requests above and one retry for each timer that ran out
+      expect(consume.callCount).to.equal(4);
+
+      await clock.tickAsync(2 * dayMs);
+      expect(resolved).to.equal(true);
+    } finally {
+      clock.restore();
+    }
   });
 
   it('removes tokens through RLWrapperTimeouts', () => {
