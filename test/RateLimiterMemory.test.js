@@ -539,9 +539,9 @@ describe('RateLimiterMemory with fixed window', function RateLimiterMemoryTest()
       });
   });
 
-  it('rejects points that are not a non-negative integer in consume, penalty and reward', async () => {
+  it('rejects points that are not an integer in consume, penalty and reward', async () => {
     const rateLimiterMemory = new RateLimiterMemory({ points: 3, duration: 60 });
-    const invalidPoints = [NaN, Infinity, -Infinity, 1.5, -3, '2', null, {}];
+    const invalidPoints = [NaN, Infinity, -Infinity, 1.5, 1e21, '2.0', '-3', 'abc', null, {}];
     const methods = ['consume', 'penalty', 'reward'];
 
     const calls = [];
@@ -560,6 +560,23 @@ describe('RateLimiterMemory with fixed window', function RateLimiterMemoryTest()
 
     // Nothing was stored for the key
     expect(await rateLimiterMemory.get('invalidpoints')).to.equal(null);
+  });
+
+  it('accepts negative integers and integer strings like RateLimiterRedis', async () => {
+    const rateLimiterMemory = new RateLimiterMemory({ points: 10, duration: 60 });
+    await rateLimiterMemory.consume('accepted', 1);
+    const res = await rateLimiterMemory.consume('accepted', '2');
+    expect(res.consumedPoints).to.equal(3);
+    const res2 = await rateLimiterMemory.consume('accepted', -3);
+    expect(res2.consumedPoints).to.equal(0);
+  });
+
+  it('converts string points before the blockDuration check', async () => {
+    const rateLimiterMemory = new RateLimiterMemory({ points: 1, duration: 60, blockDuration: 60 });
+    await rateLimiterMemory.consume('strblock', 1);
+    const rej = await rateLimiterMemory.consume('strblock', '1').catch((e) => e);
+    expect(rej.consumedPoints).to.equal(2);
+    expect(rej.msBeforeNext).to.be.above(0);
   });
 
   it('keeps limiting a key after consume was called with NaN', async () => {
