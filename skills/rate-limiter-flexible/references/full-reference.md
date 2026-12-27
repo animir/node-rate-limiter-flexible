@@ -196,7 +196,7 @@ const snapshot = rateLimiter.dump();
 ```
 
 - `value`: consumed points
-- `expiresAt`: **absolute expiry timestamp** in milliseconds
+- `expiresAt`: **absolute expiry timestamp** in milliseconds, or `null` if the key never expires
 
 ### `restore(data, detailResponse = false)`
 
