@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-expressions */
 const { describe, it } = require('mocha');
 const { expect } = require('chai');
+const sinon = require('sinon');
 const RateLimiterMemory = require('../lib/RateLimiterMemory');
 
 describe('RateLimiterMemory with fixed window', function RateLimiterMemoryTest() {
@@ -537,5 +538,28 @@ describe('RateLimiterMemory with fixed window', function RateLimiterMemoryTest()
       .catch((err) => {
         done(err);
       });
+  });
+
+  it('execute evenly waits for a delay that does not fit into a single timer', async () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const clock = sinon.useFakeTimers();
+    try {
+      const limiter = new RateLimiterMemory({
+        points: 2, duration: 60 * 24 * 60 * 60, execEvenly: true,
+      });
+      await limiter.consume('evenlyLong');
+
+      // 60 days / (0 remaining points + 2) = 30 days
+      let res = null;
+      limiter.consume('evenlyLong').then((r) => { res = r; });
+      await clock.tickAsync((30 * dayMs) - 1);
+      expect(res).to.equal(null);
+
+      await clock.tickAsync(1);
+      expect(res.consumedPoints).to.equal(2);
+      expect(res.msBeforeNext).to.equal(30 * dayMs);
+    } finally {
+      clock.restore();
+    }
   });
 });
