@@ -408,6 +408,108 @@ describe('RateLimiterQueue with FIFO queue', function RateLimiterQueueTest() {
       });
   });
 
+  it('rejects a request when a never-expiring limiter is exhausted', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const rlQueue = new RateLimiterQueue(rlMemory);
+
+    return rlQueue.removeTokens(1)
+      .then(() => rlQueue.removeTokens(1))
+      .then(() => {
+        throw new Error('request should have been rejected');
+      })
+      .catch((err) => {
+        expect(err instanceof RateLimiterQueueError).to.equal(true);
+        const internal = rlQueue._queueLimiters.limiter;
+        expect(internal._queue.length).to.equal(0);
+        expect(internal._waitTimeout).to.equal(null);
+      });
+  });
+
+  it('rejects all queued requests when _processFIFO sees msBeforeNext === -1', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const rlQueue = new RateLimiterQueue(rlMemory);
+
+    return rlQueue.removeTokens(1)
+      .then(() => {
+        const internal = rlQueue._queueLimiters.limiter;
+        const rejections = [];
+
+        internal._queueRequest(() => {
+          throw new Error('queued request should have been rejected');
+        }, (err) => {
+          rejections.push(err);
+        }, 1);
+        internal._queueRequest(() => {
+          throw new Error('queued request should have been rejected');
+        }, (err) => {
+          rejections.push(err);
+        }, 1);
+
+        expect(internal._queue.length).to.equal(2);
+        internal._processFIFO();
+
+        return new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        }).then(() => {
+          expect(rejections.length).to.equal(2);
+          expect(rejections[0] instanceof RateLimiterQueueError).to.equal(true);
+          expect(rejections[1] instanceof RateLimiterQueueError).to.equal(true);
+          expect(internal._queue.length).to.equal(0);
+          expect(internal._waitTimeout).to.equal(null);
+        });
+      });
+  });
+
+  it('removeTokens works again after limiter.delete(key) on a never-expiring limiter', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const rlQueue = new RateLimiterQueue(rlMemory);
+
+    return rlQueue.removeTokens(1)
+      .then(() => rlQueue.removeTokens(1))
+      .then(() => {
+        throw new Error('request should have been rejected');
+      })
+      .catch((err) => {
+        expect(err instanceof RateLimiterQueueError).to.equal(true);
+        return rlMemory.delete('limiter');
+      })
+      .then(() => rlQueue.removeTokens(1))
+      .then((remainingTokens) => {
+        expect(remainingTokens).to.equal(0);
+      });
+  });
+
+  it('waits when BurstyRateLimiter has only one never-expiring limiter', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const blMemory = new RateLimiterMemory({ points: 1, duration: 1 });
+    const burstyLimiter = new BurstyLimiter(rlMemory, blMemory);
+    const rlQueue = new RateLimiterQueue(burstyLimiter);
+
+    return rlQueue.removeTokens(1)
+      .then(() => rlQueue.removeTokens(1))
+      .then(() => rlQueue.removeTokens(1))
+      .then((remainingTokens) => {
+        expect(remainingTokens).to.equal(0);
+      });
+  });
+
+  it('rejects when BurstyRateLimiter has two never-expiring limiters that are exhausted', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const blMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const burstyLimiter = new BurstyLimiter(rlMemory, blMemory);
+    const rlQueue = new RateLimiterQueue(burstyLimiter);
+
+    return rlQueue.removeTokens(1)
+      .then(() => rlQueue.removeTokens(1))
+      .then(() => rlQueue.removeTokens(1))
+      .then(() => {
+        throw new Error('request should have been rejected');
+      })
+      .catch((err) => {
+        expect(err instanceof RateLimiterQueueError).to.equal(true);
+      });
+  });
+
   it('takes a key with the name of an Object.prototype member', (done) => {
     const limiter = new RateLimiterMemory({ points: 2, duration: 1 });
     const limiterQueue = new RateLimiterQueue(limiter);
