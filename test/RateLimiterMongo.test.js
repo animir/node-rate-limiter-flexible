@@ -493,6 +493,85 @@ describe('RateLimiterMongo with fixed window', function RateLimiterMongoTest() {
       });
   });
 
+  it('consume adds options.attrs to where clause when it blocks key for blockDuration', (done) => {
+    const testKey = 'blockattrs';
+    const testAttrs = {
+      country: 'country5',
+    };
+    const stubFindOneAndUpdate = sinon.stub(mongoCollection, 'findOneAndUpdate').callsFake(() => Promise.resolve({
+      value: {
+        points: 3,
+        expire: 5000,
+      },
+    }));
+
+    const rateLimiter = new RateLimiterMongo({
+      storeClient: mongoClient, points: 2, duration: 5, blockDuration: 10,
+    });
+    rateLimiter.consume(testKey, 1, { attrs: testAttrs })
+      .then(() => {
+        done(new Error('must not'));
+      })
+      .catch(() => {
+        expect(stubFindOneAndUpdate.callCount).to.equal(2);
+        expect(stubFindOneAndUpdate.secondCall.args[0].country).to.equal(testAttrs.country);
+        done();
+      })
+      .catch((err) => {
+        done(err);
+      });
+  });
+
+  it('_upsert adds options.attrs to where clause when it retries after two duplicate key errors', (done) => {
+    const testKey = 'retryattrs';
+    const testAttrs = {
+      country: 'country6',
+    };
+    const stubFindOneAndUpdate = sinon.stub(mongoCollection, 'findOneAndUpdate');
+    stubFindOneAndUpdate.onCall(0).rejects({ code: 11000 });
+    stubFindOneAndUpdate.onCall(1).rejects({ code: 11000 });
+    stubFindOneAndUpdate.onCall(2).resolves({
+      value: {
+        points: 1,
+        expire: 5000,
+      },
+    });
+
+    const rateLimiter = new RateLimiterMongo({ storeClient: mongoClient, points: 2, duration: 5 });
+    rateLimiter.consume(testKey, 1, { attrs: testAttrs })
+      .then(() => {
+        expect(stubFindOneAndUpdate.callCount).to.equal(3);
+        expect(stubFindOneAndUpdate.thirdCall.args[0].country).to.equal(testAttrs.country);
+        done();
+      })
+      .catch((err) => {
+        done(err);
+      });
+  });
+
+  it('rejects with duplicate key error when all retries fail', (done) => {
+    const testKey = 'retrylimit';
+    const duplicateKeyError = Object.assign(new Error('E11000 duplicate key error'), { code: 11000 });
+    // setImmediate lets the test time out if retries never stop
+    const stubFindOneAndUpdate = sinon.stub(mongoCollection, 'findOneAndUpdate')
+      .callsFake(() => new Promise((resolve, reject) => setImmediate(reject, duplicateKeyError)));
+
+    const rateLimiter = new RateLimiterMongo({ storeClient: mongoClient, points: 2, duration: 5 });
+    rateLimiter.consume(testKey, 1, { attrs: { country: 'country7' } })
+      .then(() => {
+        done(new Error('must not'));
+      })
+      .catch((err) => {
+        expect(err).to.equal(duplicateKeyError);
+        // The first attempt and 3 retries, 2 calls each
+        expect(stubFindOneAndUpdate.callCount).to.equal(8);
+        done();
+      })
+      .catch((err) => {
+        done(err);
+      });
+  });
+
   it('_get adds options.attrs to where clause to find document by additional attributes in conjunction with key', (done) => {
     const testKey = '_get';
     const testAttrs = {
