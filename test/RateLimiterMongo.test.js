@@ -549,6 +549,29 @@ describe('RateLimiterMongo with fixed window', function RateLimiterMongoTest() {
       });
   });
 
+  it('rejects with duplicate key error when all retries fail', (done) => {
+    const testKey = 'retrylimit';
+    const duplicateKeyError = Object.assign(new Error('E11000 duplicate key error'), { code: 11000 });
+    // setImmediate lets the test time out if retries never stop
+    const stubFindOneAndUpdate = sinon.stub(mongoCollection, 'findOneAndUpdate')
+      .callsFake(() => new Promise((resolve, reject) => setImmediate(reject, duplicateKeyError)));
+
+    const rateLimiter = new RateLimiterMongo({ storeClient: mongoClient, points: 2, duration: 5 });
+    rateLimiter.consume(testKey, 1, { attrs: { country: 'country7' } })
+      .then(() => {
+        done(new Error('must not'));
+      })
+      .catch((err) => {
+        expect(err).to.equal(duplicateKeyError);
+        // The first attempt and 3 retries, 2 calls each
+        expect(stubFindOneAndUpdate.callCount).to.equal(8);
+        done();
+      })
+      .catch((err) => {
+        done(err);
+      });
+  });
+
   it('_get adds options.attrs to where clause to find document by additional attributes in conjunction with key', (done) => {
     const testKey = '_get';
     const testAttrs = {
