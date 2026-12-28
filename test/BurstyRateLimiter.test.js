@@ -203,6 +203,64 @@ describe('BurstyRateLimiter', () => {
       });
   });
 
+  it('uses the finite msBeforeNext when only one limiter never expires', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const blMemory = new RateLimiterMemory({ points: 1, duration: 1 });
+    const bursty = new BurstyRateLimiter(rlMemory, blMemory);
+
+    return bursty.consume('never-expire-one')
+      .then(() => bursty.consume('never-expire-one'))
+      .then(() => bursty.consume('never-expire-one'))
+      .then(() => {
+        throw new Error('must not consume more than points');
+      })
+      .catch((rej) => {
+        expect(rej instanceof Error).to.equal(false);
+        expect(rej.msBeforeNext > 0).to.equal(true);
+        expect(rej.msBeforeNext <= 1000).to.equal(true);
+        return bursty.get('never-expire-one');
+      })
+      .then((res) => {
+        expect(res.msBeforeNext > 0).to.equal(true);
+        expect(res.msBeforeNext <= 1000).to.equal(true);
+      });
+  });
+
+  it('uses the finite msBeforeNext when only the burst limiter never expires', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 1 });
+    const blMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const bursty = new BurstyRateLimiter(rlMemory, blMemory);
+
+    return bursty.consume('never-expire-burst')
+      .then(() => bursty.consume('never-expire-burst'))
+      .then(() => bursty.consume('never-expire-burst'))
+      .then(() => {
+        throw new Error('must not consume more than points');
+      })
+      .catch((rej) => {
+        expect(rej instanceof Error).to.equal(false);
+        expect(rej.msBeforeNext > 0).to.equal(true);
+        expect(rej.msBeforeNext <= 1000).to.equal(true);
+      });
+  });
+
+  it('keeps msBeforeNext=-1 when both limiters never expire', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const blMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const bursty = new BurstyRateLimiter(rlMemory, blMemory);
+
+    return bursty.consume('never-expire-both')
+      .then(() => bursty.consume('never-expire-both'))
+      .then(() => bursty.consume('never-expire-both'))
+      .then(() => {
+        throw new Error('must not consume more than points');
+      })
+      .catch((rej) => {
+        expect(rej instanceof Error).to.equal(false);
+        expect(rej.msBeforeNext).to.equal(-1);
+      });
+  });
+
   it('returns msBeforeNext=0 if key is not set on bursty limiter', (done) => {
     const rlMemory = new RateLimiterMemory({ points: 1, duration: 10 });
     const rlBurstMemory = new RateLimiterMemory({ points: 20, duration: 1 });

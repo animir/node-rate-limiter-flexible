@@ -543,6 +543,8 @@ export class RateLimiterQueue {
      * @param expiresUnixAt Optional absolute deadline as a Unix timestamp in
      *   seconds. If the request is still queued when this time is reached, it is
      *   rejected with a `RateLimiterQueueError`. Defaults to `0` (never expires).
+     *   Also rejected with a `RateLimiterQueueError` when the limiter reports
+     *   that the key never expires (`msBeforeNext === -1`).
      */
     removeTokens(tokens: number, key?: string | number, expiresUnixAt?: number): Promise<number>;
 }

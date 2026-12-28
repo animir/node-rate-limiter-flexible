@@ -405,118 +405,105 @@ describe('RateLimiterQueue with FIFO queue', function RateLimiterQueueTest() {
       });
   });
 
-  it('does not retry consume when a never-expiring limiter is exhausted (removeTokens)', () => {
+  it('rejects a request when a never-expiring limiter is exhausted', () => {
     const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
     const rlQueue = new RateLimiterQueue(rlMemory);
-    const warnings = [];
-    const onWarning = (warning) => {
-      warnings.push(warning);
-    };
-    process.on('warning', onWarning);
-
-    const cleanup = () => {
-      process.removeListener('warning', onWarning);
-      const internal = rlQueue._queueLimiters.limiter;
-      if (internal && internal._waitTimeout !== null) {
-        clearTimeout(internal._waitTimeout);
-        internal._waitTimeout = null;
-      }
-    };
 
     return rlQueue.removeTokens(1)
+      .then(() => rlQueue.removeTokens(1))
       .then(() => {
-        let consumeCalls = 0;
-        const originalConsume = rlMemory.consume.bind(rlMemory);
-        rlMemory.consume = (...args) => {
-          consumeCalls += 1;
-          return originalConsume(...args);
-        };
-
-        let settled = false;
-        rlQueue.removeTokens(1)
-          .then(() => {
-            settled = true;
-          })
-          .catch(() => {
-            settled = true;
-          });
-
-        return new Promise((resolve) => {
-          setTimeout(resolve, 100);
-        }).then(() => {
-          const internal = rlQueue._queueLimiters.limiter;
-          expect(consumeCalls).to.equal(1);
-          expect(internal._waitTimeout).to.equal(null);
-          expect(settled).to.equal(false);
-          expect(warnings.some(warning => warning.name === 'TimeoutNegativeWarning')).to.equal(false);
-        });
+        throw new Error('request should have been rejected');
       })
-      .then(cleanup, (err) => {
-        cleanup();
-        throw err;
+      .catch((err) => {
+        expect(err instanceof RateLimiterQueueError).to.equal(true);
+        const internal = rlQueue._queueLimiters.limiter;
+        expect(internal._queue.length).to.equal(0);
+        expect(internal._waitTimeout).to.equal(null);
       });
   });
 
-  it('does not retry consume when _processFIFO sees msBeforeNext === -1', () => {
+  it('rejects all queued requests when _processFIFO sees msBeforeNext === -1', () => {
     const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
     const rlQueue = new RateLimiterQueue(rlMemory);
-    const warnings = [];
-    const onWarning = (warning) => {
-      warnings.push(warning);
-    };
-    process.on('warning', onWarning);
-
-    const cleanup = () => {
-      process.removeListener('warning', onWarning);
-      const internal = rlQueue._queueLimiters.limiter;
-      if (internal && internal._waitTimeout !== null) {
-        clearTimeout(internal._waitTimeout);
-        internal._waitTimeout = null;
-      }
-    };
 
     return rlQueue.removeTokens(1)
       .then(() => {
-        let settled = false;
-        rlQueue.removeTokens(1)
-          .then(() => {
-            settled = true;
-          })
-          .catch(() => {
-            settled = true;
-          });
+        const internal = rlQueue._queueLimiters.limiter;
+        const rejections = [];
 
-        // Let the blocked removeTokens() enqueue the request and observe msBeforeNext === -1.
+        internal._queueRequest(() => {
+          throw new Error('queued request should have been rejected');
+        }, (err) => {
+          rejections.push(err);
+        }, 1);
+        internal._queueRequest(() => {
+          throw new Error('queued request should have been rejected');
+        }, (err) => {
+          rejections.push(err);
+        }, 1);
+
+        expect(internal._queue.length).to.equal(2);
+        internal._processFIFO();
+
         return new Promise((resolve) => {
-          setImmediate(resolve);
+          setTimeout(resolve, 50);
         }).then(() => {
-          const internal = rlQueue._queueLimiters.limiter;
-          expect(internal._queue.length).to.equal(1);
+          expect(rejections.length).to.equal(2);
+          expect(rejections[0] instanceof RateLimiterQueueError).to.equal(true);
+          expect(rejections[1] instanceof RateLimiterQueueError).to.equal(true);
+          expect(internal._queue.length).to.equal(0);
           expect(internal._waitTimeout).to.equal(null);
-
-          let consumeCalls = 0;
-          const originalConsume = rlMemory.consume.bind(rlMemory);
-          rlMemory.consume = (...args) => {
-            consumeCalls += 1;
-            return originalConsume(...args);
-          };
-
-          internal._processFIFO();
-
-          return new Promise((resolve) => {
-            setTimeout(resolve, 100);
-          }).then(() => {
-            expect(consumeCalls).to.equal(1);
-            expect(internal._waitTimeout).to.equal(null);
-            expect(internal._queue.length).to.equal(1);
-            expect(settled).to.equal(false);
-            expect(warnings.some(warning => warning.name === 'TimeoutNegativeWarning')).to.equal(false);
-          });
         });
+      });
+  });
+
+  it('removeTokens works again after limiter.delete(key) on a never-expiring limiter', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const rlQueue = new RateLimiterQueue(rlMemory);
+
+    return rlQueue.removeTokens(1)
+      .then(() => rlQueue.removeTokens(1))
+      .then(() => {
+        throw new Error('request should have been rejected');
       })
-      .then(cleanup, (err) => {
-        cleanup();
-        throw err;
+      .catch((err) => {
+        expect(err instanceof RateLimiterQueueError).to.equal(true);
+        return rlMemory.delete('limiter');
+      })
+      .then(() => rlQueue.removeTokens(1))
+      .then((remainingTokens) => {
+        expect(remainingTokens).to.equal(0);
+      });
+  });
+
+  it('waits when BurstyRateLimiter has only one never-expiring limiter', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const blMemory = new RateLimiterMemory({ points: 1, duration: 1 });
+    const burstyLimiter = new BurstyLimiter(rlMemory, blMemory);
+    const rlQueue = new RateLimiterQueue(burstyLimiter);
+
+    return rlQueue.removeTokens(1)
+      .then(() => rlQueue.removeTokens(1))
+      .then(() => rlQueue.removeTokens(1))
+      .then((remainingTokens) => {
+        expect(remainingTokens).to.equal(0);
+      });
+  });
+
+  it('rejects when BurstyRateLimiter has two never-expiring limiters that are exhausted', () => {
+    const rlMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const blMemory = new RateLimiterMemory({ points: 1, duration: 0 });
+    const burstyLimiter = new BurstyLimiter(rlMemory, blMemory);
+    const rlQueue = new RateLimiterQueue(burstyLimiter);
+
+    return rlQueue.removeTokens(1)
+      .then(() => rlQueue.removeTokens(1))
+      .then(() => rlQueue.removeTokens(1))
+      .then(() => {
+        throw new Error('request should have been rejected');
+      })
+      .catch((err) => {
+        expect(err instanceof RateLimiterQueueError).to.equal(true);
       });
   });
 
