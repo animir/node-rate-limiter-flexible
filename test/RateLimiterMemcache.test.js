@@ -14,6 +14,15 @@ describe('RateLimiterMemcache', function RateLimiterMemcacheTest() {
     },
   });
 
+  // The mock adds a negative number, a memcached server answers with this error
+  const memcacheUnsignedClient = Object.create(memcacheMockClient, {
+    incr: {
+      value: (key, value, cb) => (value < 0
+        ? cb(new Error('invalid numeric delta argument'))
+        : memcacheMockClient.incr(key, value, cb)),
+    },
+  });
+
   beforeEach((done) => {
     memcacheMockClient.flush(done);
   });
@@ -587,5 +596,27 @@ describe('RateLimiterMemcache', function RateLimiterMemcacheTest() {
       .catch((err) => {
         done(err);
       });
+  });
+
+  it('reward does not send a negative number to memcached', async () => {
+    const testKey = 'rewardunsigned';
+    const rateLimiter = new RateLimiterMemcache({ storeClient: memcacheUnsignedClient, points: 5, duration: 5 });
+
+    await rateLimiter.consume(testKey, 3);
+    const res = await rateLimiter.reward(testKey, 2);
+
+    expect(res.consumedPoints).to.equal(1);
+    expect(res.remainingPoints).to.equal(4);
+  });
+
+  it('reward on a new key does not store a negative number', async () => {
+    const testKey = 'rewardnewkey';
+    const rateLimiter = new RateLimiterMemcache({ storeClient: memcacheUnsignedClient, points: 5, duration: 5 });
+
+    const rewardRes = await rateLimiter.reward(testKey);
+    const consumeRes = await rateLimiter.consume(testKey);
+
+    expect(rewardRes.consumedPoints).to.equal(0);
+    expect(consumeRes.consumedPoints).to.equal(1);
   });
 });
