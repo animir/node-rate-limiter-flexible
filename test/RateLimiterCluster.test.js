@@ -63,6 +63,19 @@ describe('RateLimiterCluster', function RateLimiterClusterTest() {
       });
   });
 
+  it('rejects invalid points with an Error in a worker', async () => {
+    const key = 'invalidpoints';
+    const rateLimiterCluster = new RateLimiterCluster({ points: 2, duration: 5, keyPrefix: key });
+    const bad = [NaN, 1.5, 1e21, 'abc'];
+    const methods = ['consume', 'penalty', 'reward'];
+    const results = await Promise.all(methods.flatMap((m) => bad.map((p) => rateLimiterCluster[m](key, p).then(
+      () => `${m}(${p}) resolved`,
+      (e) => (e instanceof Error ? null : `${m}(${p}) rejected with a non-Error`)
+    ))));
+    expect(results.filter(Boolean)).to.deep.equal([]);
+  });
+
+
   it('reject on consuming more than maximum points', (done) => {
     const key = 'reject';
     const rateLimiterCluster = new RateLimiterCluster({ points: 2, duration: 5, keyPrefix: key });

@@ -540,6 +540,67 @@ describe('RateLimiterMemory with fixed window', function RateLimiterMemoryTest()
       });
   });
 
+  it('rejects points that are not an integer in consume, penalty and reward', async () => {
+    const rateLimiterMemory = new RateLimiterMemory({ points: 3, duration: 60 });
+    const invalidPoints = [NaN, Infinity, -Infinity, 1.5, 1e21, '2.0', '-3', 'abc', null, {}];
+    const methods = ['consume', 'penalty', 'reward'];
+
+    const calls = [];
+    methods.forEach((method) => {
+      invalidPoints.forEach((points) => {
+        calls.push(
+          rateLimiterMemory[method]('invalidpoints', points).then(
+            () => `${method}(${String(points)}) resolved`,
+            (err) => (err instanceof Error ? null : `${method}(${String(points)}) rejected with a non-Error`)
+          )
+        );
+      });
+    });
+    const failures = (await Promise.all(calls)).filter(Boolean);
+    expect(failures).to.deep.equal([]);
+
+    // Nothing was stored for the key
+    expect(await rateLimiterMemory.get('invalidpoints')).to.equal(null);
+  });
+
+  it('accepts negative integers and integer strings like RateLimiterRedis', async () => {
+    const rateLimiterMemory = new RateLimiterMemory({ points: 10, duration: 60 });
+    await rateLimiterMemory.consume('accepted', 1);
+    const res = await rateLimiterMemory.consume('accepted', '2');
+    expect(res.consumedPoints).to.equal(3);
+    const res2 = await rateLimiterMemory.consume('accepted', -3);
+    expect(res2.consumedPoints).to.equal(0);
+  });
+
+  it('converts string points before the blockDuration check', async () => {
+    const rateLimiterMemory = new RateLimiterMemory({ points: 1, duration: 60, blockDuration: 60 });
+    await rateLimiterMemory.consume('strblock', 1);
+    const rej = await rateLimiterMemory.consume('strblock', '1').catch((e) => e);
+    expect(rej.consumedPoints).to.equal(2);
+    expect(rej.msBeforeNext).to.be.above(0);
+  });
+
+  it('keeps limiting a key after consume was called with NaN', async () => {
+    const rateLimiterMemory = new RateLimiterMemory({ points: 2, duration: 60 });
+    await rateLimiterMemory.consume('nanpoints', NaN).catch(() => {});
+
+    await rateLimiterMemory.consume('nanpoints', 1);
+    await rateLimiterMemory.consume('nanpoints', 1);
+    let rejRes = null;
+    try {
+      await rateLimiterMemory.consume('nanpoints', 1);
+    } catch (e) {
+      rejRes = e;
+    }
+    expect(rejRes.consumedPoints).to.equal(3);
+  });
+
+  it('still accepts zero points', async () => {
+    const rateLimiterMemory = new RateLimiterMemory({ points: 2, duration: 60 });
+    const res = await rateLimiterMemory.consume('zeropoints', 0);
+    expect(res.consumedPoints).to.equal(0);
+  });
+
   it('execute evenly waits for a delay that does not fit into a single timer', async () => {
     const dayMs = 24 * 60 * 60 * 1000;
     const clock = sinon.useFakeTimers();
