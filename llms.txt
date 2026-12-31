@@ -49,7 +49,7 @@
 - [Etcd](https://github.com/animir/node-rate-limiter-flexible/wiki/Etcd): Atomic and non-atomic
 - [IoValkey](https://github.com/animir/node-rate-limiter-flexible/wiki/IoValkey)
 - [Valkey Glide](https://github.com/animir/node-rate-limiter-flexible/wiki/Valkey-Glide)
-- [Upstash Redis](https://github.com/animir/node-rate-limiter-flexible/wiki/Upstash): @upstash/redis HTTP client for serverless and edge runtimes
+- [Upstash Redis](https://github.com/animir/node-rate-limiter-flexible/wiki/RateLimiterUpstash): @upstash/redis HTTP client for serverless and edge runtimes
 - [Cluster](https://github.com/animir/node-rate-limiter-flexible/wiki/Cluster): Node.js cluster via IPC
 - [PM2 Cluster](https://github.com/animir/node-rate-limiter-flexible/wiki/PM2-cluster)
 
@@ -67,6 +67,7 @@
 - [Express](https://github.com/animir/node-rate-limiter-flexible/wiki/Express-Middleware)
 - [Koa](https://github.com/animir/node-rate-limiter-flexible/wiki/Koa-Middleware)
 - [Hapi](https://github.com/animir/node-rate-limiter-flexible/wiki/Hapi-plugin)
+- [Next.js route handler](https://github.com/animir/node-rate-limiter-flexible/blob/master/CONTEXT.md#nextjs-route-handler): Use a shared store on serverless hosting, e.g. `RateLimiterUpstash`. There is no `req.ip`: take the client IP only from a header your platform or trusted proxy overwrites
 
 ## Strategies
 

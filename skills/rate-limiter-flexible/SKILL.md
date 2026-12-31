@@ -1,6 +1,6 @@
 ---
 name: rate-limiter-flexible
-description: "Use this skill whenever working with rate limiting, brute-force protection, DoS mitigation, or the `rate-limiter-flexible` npm package in Node.js. Triggers include: mentions of 'rate limit', 'rate-limiter-flexible', 'RateLimiter', 'brute force protection', 'login endpoint protection', 'too many requests', '429', throttling in Node.js, or configuring limiters with Redis/Mongo/MySQL/PostgreSQL/Memory/Memcached/DynamoDB/Drizzle/Prisma/SQLite/Cluster/PM2/Etcd/Valkey/Upstash, including rate limiting in serverless or edge runtimes (Cloudflare Workers, Vercel Edge). Also trigger when writing Express/Koa/Hapi middleware for request limiting, or protecting APIs and websockets from flooding. Use this skill even for tangential questions about rate limiting architecture, choosing a store backend, or scaling rate limiters in distributed systems."
+description: "Use this skill whenever working with rate limiting, brute-force protection, DoS mitigation, or the `rate-limiter-flexible` npm package in Node.js. Triggers include: mentions of 'rate limit', 'rate-limiter-flexible', 'RateLimiter', 'brute force protection', 'login endpoint protection', 'too many requests', '429', throttling in Node.js, or configuring limiters with Redis/Mongo/MySQL/PostgreSQL/Memory/Memcached/DynamoDB/Drizzle/Prisma/SQLite/Cluster/PM2/Etcd/Valkey/Upstash, including rate limiting in serverless or edge runtimes (Cloudflare Workers, Vercel Edge). Also trigger when writing Express/Koa/Hapi middleware or Next.js route handlers for request limiting, or protecting APIs and websockets from flooding. Use this skill even for tangential questions about rate limiting architecture, choosing a store backend, or scaling rate limiters in distributed systems."
 ---
 
 # rate-limiter-flexible
@@ -15,7 +15,7 @@ Atomic and non-atomic counters and rate limiting tools for Node.js, Deno, and br
 ## When to Use This Skill
 
 - Configuring any `rate-limiter-flexible` limiter (options, API, store setup)
-- Writing Express/Koa/Hapi rate limiting middleware
+- Writing Express/Koa/Hapi rate limiting middleware or Next.js route handlers
 - Implementing login brute-force protection or DoS mitigation
 - Choosing between store backends (Redis vs Memory vs Mongo vs etc.)
 - Setting up insurance strategy, in-memory block strategy, or BurstyRateLimiter

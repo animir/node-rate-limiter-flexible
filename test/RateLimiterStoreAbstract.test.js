@@ -1,6 +1,7 @@
 /* eslint-disable security/detect-object-injection */
 const { describe, it } = require('mocha');
 const { expect } = require('chai');
+const sinon = require('sinon');
 const RateLimiterStoreAbstract = require('../lib/RateLimiterStoreAbstract');
 const RateLimiterRes = require('../lib/RateLimiterRes');
 const RateLimiterMemory = require('../lib/RateLimiterMemory');
@@ -347,5 +348,28 @@ describe('RateLimiterStoreAbstract blockOnConsumed', () => {
     expect(rejected.msBeforeNext).eq(500);
     expect((await limiter.block('b', 0.5)).msBeforeNext).eq(500);
     expect((await limiter.set('s', 1, 0.5)).msBeforeNext).eq(500);
+  });
+
+  it('execute evenly waits for a delay that does not fit into a single timer', async () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const clock = sinon.useFakeTimers();
+    try {
+      const limiter = new RateLimiterStoreMemory({
+        points: 2, duration: 60 * 24 * 60 * 60, execEvenly: true,
+      });
+      await limiter.consume('evenlyLong');
+
+      // 60 days / (0 remaining points + 2) = 30 days
+      let res = null;
+      limiter.consume('evenlyLong').then((r) => { res = r; });
+      await clock.tickAsync((30 * dayMs) - 1);
+      expect(res).to.equal(null);
+
+      await clock.tickAsync(1);
+      expect(res.consumedPoints).to.equal(2);
+      expect(res.msBeforeNext).to.equal(30 * dayMs);
+    } finally {
+      clock.restore();
+    }
   });
 });
