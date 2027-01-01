@@ -177,6 +177,25 @@ describe('RateLimiterCluster', function RateLimiterClusterTest() {
       });
   });
 
+  it('set', (done) => {
+    const key = 'set';
+    const rateLimiterCluster = new RateLimiterCluster({ points: 3, duration: 1, keyPrefix: key });
+    rateLimiterCluster.set(key, 2, 5)
+      .then((res) => {
+        expect(res.consumedPoints).to.equal(2);
+        expect(res.msBeforeNext).to.equal(5000);
+        return rateLimiterCluster.consume(key);
+      })
+      .then((res) => {
+        expect(res.consumedPoints).to.equal(3);
+        expect(res.msBeforeNext > 1000 && res.msBeforeNext <= 5000).to.equal(true);
+        done();
+      })
+      .catch((err) => {
+        done(err);
+      });
+  });
+
   it('get', (done) => {
     const key = 'get';
     const rateLimiterCluster = new RateLimiterCluster({ points: 1, duration: 1, keyPrefix: key });
